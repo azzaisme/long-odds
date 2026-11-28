@@ -1,5 +1,6 @@
 // Game controller: explicit states, input, and the DOM interface. The simulation is only ever
 // advanced by Playback (during a jump) and only ever edited by player actions (during a visit).
+import { Wipe } from './wipe.js';
 import { BALANCE as B } from '../sim/balance.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, groundHeight } from '../sim/world.js';
 import { hashSeed } from '../sim/rng.js';
@@ -96,6 +97,7 @@ export class Game {
     this.state = s;
     const visiting = s === S.VISIT || s === S.PLANNING;
     $('top').hidden = !visiting;
+    $('menu').hidden = s !== S.TITLE;
     $('bar').hidden = s !== S.VISIT;
     $('pad').hidden = !(s === S.VISIT || s === S.RUINS || s === S.RESULTS);
     this.touchDir = 0;
@@ -135,7 +137,7 @@ export class Game {
         return;
       }
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (['ArrowLeft', 'ArrowRight', 'Tab', ' '].includes(k)) e.preventDefault();
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', ' '].includes(k)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(k);
       this.key(k);
@@ -163,10 +165,7 @@ export class Game {
     canvas.addEventListener('pointermove', (e) => this.holding === e.pointerId && toward(e));
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(ev, () => ((this.holding = null), stop()));
     document.addEventListener('contextmenu', (e) => document.body.classList.contains('fingers') && e.preventDefault());
-    $('btn-sound').onclick = () => {
-      this.sound.setMuted(!this.sound.muted);
-      $('btn-sound').style.opacity = this.sound.muted ? 0.4 : 1;
-    };
+    $('btn-sound').onclick = () => this.toggleSound();
     // One delegated handler for every generated button.
     $('ui').addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
@@ -176,10 +175,28 @@ export class Game {
       if (chip && document.body.classList.contains('fingers')) this.toast(chip.title);
     });
   }
+  toggleSound() {
+    this.sound.start();
+    this.sound.setMuted(!this.sound.muted);
+    $('btn-sound').style.opacity = this.sound.muted ? 0.4 : 1;
+    const b = document.querySelector('#menu [data-act="menu-sound"]');
+    if (b) b.textContent = `Sound: ${this.sound.muted ? 'off' : 'on'}`;
+  }
   key(k) {
     this.sound.start();
     const s = this.state;
-    if (s === S.TITLE && k === 'Enter') return stored('long-odds-tutorial') ? this.begin() : this.beginTutorial();
+    if (s === S.TITLE) {
+      // The menu: up and down choose, Enter takes it.
+      const items = [...document.querySelectorAll('#menu nav button')];
+      const i = Math.max(0, items.findIndex((b) => b.classList.contains('on')));
+      const move = k === 'ArrowDown' || k === 's' ? 1 : k === 'ArrowUp' || k === 'w' ? -1 : 0;
+      if (move && items.length) {
+        items[i].classList.remove('on');
+        items[(i + move + items.length) % items.length].classList.add('on');
+        this.sound.click();
+      } else if (k === 'Enter' && items[i]) this.act(items[i].dataset.act);
+      return;
+    }
     if (s === S.VISIT) {
       if (k === 'j') return this.openPlan();
       if (k === 'b' && !this.tutorial) return this.openBridge();
@@ -216,6 +233,9 @@ export class Game {
     switch (name) {
       case 'begin': return this.begin();
       case 'tutorial': return this.beginTutorial();
+      case 'menu-how': return this.state === S.TITLE && ((document.querySelector('#menu .how').hidden = !document.querySelector('#menu .how').hidden), this.sound.click());
+      case 'menu-sound': return this.toggleSound();
+      case 'menu-full': return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
       case 'site': return this.siteAction();
       case 'teach': return this.teach(arg);
       case 'crop': return this.cycleCrop();
@@ -285,15 +305,27 @@ export class Game {
     this.state = S.TITLE;
     this.setState(S.TITLE);
     const q = new URLSearchParams(location.search).get('seed') || '';
-    this.modal(`
-      <h1>LONG ODDS</h1>
+    $('modal').hidden = true;
+    const done = stored('long-odds-tutorial');
+    const first = done ? ['begin', 'Begin'] : ['tutorial', 'Tutorial'];
+    const second = done ? ['tutorial', 'Tutorial'] : ['begin', 'Skip the tutorial'];
+    $('menu').innerHTML = `
+      <div class="logo"><span>LONG</span><span>ODDS</span></div>
       <div class="tag">Plant a field. Bet a century.</div>
-      <p>You are a god with one small valley. Leave its people what you can, then step out of the world for <b>1, 10, 100 or 1,000 years</b> and see whether anyone is still here.</p>
-      <div class="row"><label>Valley seed <input id="seed" value="${esc(q)}" placeholder="random" maxlength="12"></label>
-      ${stored('long-odds-tutorial')
-        ? '<button class="primary" data-act="begin">Begin <kbd>Enter</kbd></button><button data-act="tutorial">Tutorial</button>'
-        : '<button class="primary" data-act="tutorial">Tutorial <kbd>Enter</kbd></button><button data-act="begin">Skip it</button>'}</div>
-      <p class="note">The tutorial is one short visit and one century. It does not end well.</p>`, true);
+      <nav>
+        <button data-act="${first[0]}" class="on">${first[1]}</button>
+        <button data-act="${second[0]}">${second[1]}</button>
+        <button data-act="menu-how">How to play</button>
+        <button data-act="menu-sound">Sound: ${this.sound.muted ? 'off' : 'on'}</button>
+        ${document.fullscreenEnabled ? '<button data-act="menu-full">Fullscreen</button>' : ''}
+      </nav>
+      <label class="seed">Valley seed <input id="seed" value="${esc(q)}" placeholder="random" maxlength="12"></label>
+      <div class="how" hidden>
+        <p>You are a god with one small valley. Build, teach and set customs for its people. Then step out of the world for 1, 10, 100 or 1,000 years and see whether anyone is still here.</p>
+        <p class="keysonly"><kbd>A</kbd><kbd>D</kbd> walk · <kbd>E</kbd> act · <kbd>T</kbd> teach · <kbd>P</kbd> people · <kbd>C</kbd> customs · <kbd>B</kbd> bridge · <kbd>J</kbd> step out · <kbd>H</kbd> controls</p>
+        <p class="touchonly">Hold ◀ ▶, or the valley to either side of you, to walk. Everything else is a button.</p>
+        <p>${done ? 'The tutorial is one short visit and one century.' : 'Start with the tutorial: one short visit and one century.'} It does not end well.</p>
+      </div>`;
     this.view.cam.tzoom = this.view.baseZoom();
   }
   begin() {
@@ -743,7 +775,7 @@ export class Game {
       // No number: the god gets a feeling for the bet, not a score.
       const f = survived / done;
       const word = f < 0.05 ? 'Next to no chance' : f < 0.25 ? 'Long odds' : f < 0.45 ? 'Poor odds' : f < 0.6 ? 'Even odds' : f < 0.85 ? 'Good odds' : 'As sure as it gets';
-      el.innerHTML = done < Math.min(30, trials) ? 'Weighing the years ahead…' : `<b>${word}${done < trials ? '…' : ''}</b> that anyone is still here in year ${n0(Sim.yearOf(this.sim) + o.years)}.<br><span class="note">A feeling, not a promise. The real years have not been rolled.</span>`;
+      el.innerHTML = done < Math.min(30, trials) ? 'Weighing the years ahead…' : `<b>${word}${done < trials ? '…' : ''}</b> that anyone is still here in year ${n0(Sim.yearOf(this.sim) + o.years)}.<br><span class="note">Only a feeling: the real years have not been rolled.</span>`;
     }
   }
 
@@ -818,8 +850,8 @@ export class Game {
       if (c.left) bits.push(`${c.left} left`);
       const H = st.households.length;
       const tail = H ? `${plural(H, 'household')} now` : st.collapse ? `empty since year ${st.collapse.year}` : '';
-      if (bits.length || H) this.queue.push({ sum: true, year: j.periodStart, text: `Years ${n0(j.periodStart)}–${n0(year - 1)}: ${[...bits, tail].filter(Boolean).join(' · ')}` });
-      else if (year % (period * 2) === 0) this.queue.push({ sum: true, year: j.periodStart, text: `Years ${n0(j.periodStart)}–${n0(year - 1)}: nobody. ${this.decayLine(st)}` });
+      if (bits.length || H) this.queue.push({ sum: true, year: j.periodStart, text: `Years ${n0(j.periodStart)} to ${n0(year - 1)}: ${[...bits, tail].filter(Boolean).join(' · ')}` });
+      else if (year % (period * 2) === 0) this.queue.push({ sum: true, year: j.periodStart, text: `Years ${n0(j.periodStart)} to ${n0(year - 1)}: nobody. ${this.decayLine(st)}` });
       j.counts = this.zeroCounts();
       j.periodStart = year;
     }
@@ -1020,9 +1052,8 @@ export class Game {
     $('ruinbar').hidden = true;
     $('context').hidden = true;
     this.say = { text: 'Maybe I could…', actor: god };
-    const wipe = $('wipe');
-    wipe.className = '';
-    setTimeout(() => (wipe.className = 'in', this.sound.wipe()), 700);
+    const wipe = (this.wipe = this.wipe || new Wipe($('wipe')));
+    setTimeout(() => (wipe.run('in', 900), this.sound.wipe()), 700);
     setTimeout(() => {
       this.say = null;
       this.verdict = null;
@@ -1033,7 +1064,7 @@ export class Game {
       const a = this.me();
       if (a) this.view.flash(a.x, true);
       this.sound.appear();
-      wipe.className = 'out';
+      wipe.run('out', 900);
       this.wiping = false;
     }, 1900);
   }
@@ -1192,7 +1223,7 @@ export class Game {
         <span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></span><span>Walk. A card appears for whatever you are standing at.</span>
         <span><kbd>E</kbd></span><span>Do the main thing on the card: clear a field, build, carry seed, meet a household, plan the bridge</span>
         <span><kbd>2</kbd></span><span>Change the crop of the field you are standing at</span>
-        <span><kbd>T</kbd> then <kbd>1</kbd>–<kbd>6</kbd></span><span>Teach an idea to the houses of the three nearest villagers</span>
+        <span><kbd>T</kbd> then <kbd>1</kbd> to <kbd>6</kbd></span><span>Teach an idea to the houses of the three nearest villagers</span>
         <span><kbd>P</kbd></span><span>People: family lines, houses, ideas, matches, teachers, moving house</span>
         <span><kbd>C</kbd></span><span>Customs the whole village keeps while you are away</span>
         <span><kbd>B</kbd></span><span>Plan a bridge; the village builds it over the years</span>
@@ -1338,7 +1369,7 @@ export class Game {
         }
         if (v.said && !this.say) this.speechAt(god, v.line);
       }
-      if (s === S.TITLE) (cam.tx = 560 + Math.sin(view.time * 0.08) * 160), (cam.ty = 48);
+      if (s === S.TITLE) (cam.tx = 620 + Math.sin(view.time * 0.05) * 260), (cam.ty = 48);
     }
     if (this.say) this.speechAt(this.say.actor, this.say.text);
     else if (!(s === S.ARRIVAL && this.verdict && this.verdict.said)) $('speech').hidden = true;
