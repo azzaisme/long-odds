@@ -10,6 +10,7 @@ import { IDEA, OMEN } from '../sim/decisions.js';
 import { makePace } from './scout.js';
 import { Director } from './director.js';
 import { Tape } from './tape.js';
+import { murmur } from './murmurs.js';
 import { $, esc, n0, plural, belief, small } from './dom.js';
 
 const SECONDS = B.playbackMs / 1000;
@@ -59,6 +60,8 @@ export class Race {
     const bet = st.bet;
     this.bet = bet;
     $('pb-claim').innerHTML = bet ? `${belief(bet.stake)} on <b>${esc(bet.claim.charAt(0).toLowerCase() + bet.claim.slice(1))}</b>${bet.pays ? ` at ${bet.pays} to 1` : ''}<i id="pb-stand"></i>` : '<span class="none">No bet. You are only watching.</span>';
+    $('tape').hidden = jump.years === 1; // four seasons make no line
+    this.near = null;
     this.tape.begin(st, bet, jump.years * B.ticksPerYear, this.watch);
     this.tape.draw(0);
     this.phase('You step out of the world');
@@ -197,6 +200,42 @@ export class Race {
     else if ((this.capLife = (this.capLife || 0) - dt) <= 0) $('captions').innerHTML = '';
   }
 
+  // A single year is four seasons and four people. The camera keeps to one of them at a time, and
+  // hears what they have to say.
+  neighbours(dt, t, st) {
+    const view = this.g.view;
+    const el = $('murmur');
+    const turn = Math.min(3, Math.floor(t / (SECONDS / 4)));
+    let n = this.near;
+    if (!n || n.turn !== turn || !view.actors.has(n.id)) {
+      const all = [...view.actors.entries()].filter(([id, a]) => id >= 0 && !a.leaving);
+      const other = all.filter(([id]) => !this.met || !this.met.includes(id));
+      const list = other.length ? other : all;
+      if (!list.length) return (this.director.follow(null), (el.hidden = true));
+      const [id] = list[Math.floor(Math.random() * list.length)];
+      this.met = [...(n ? this.met : []), id];
+      n = this.near = { turn, id, t: 0, said: 0, until: 0, text: null };
+      this.director.follow(() => { const a = view.actors.get(id); return a ? a.x : view.cam.tx; });
+      el.hidden = true;
+    }
+    n.t += dt;
+    const a = view.actors.get(n.id);
+    // Two things each, with a pause between them.
+    if (!n.text && n.said < 2 && n.t > 1.5 + n.said * 0.9 && n.t > n.until + 0.9) {
+      const h = st.households.find((q) => q.id === n.id);
+      const text = h && murmur(st, h, 0, true);
+      n.said++;
+      if (text && text !== n.last) (n.text = n.last = text), (n.until = n.t + 1.3 + text.length * 0.035), (el.textContent = text);
+    }
+    if (n.text && n.t > n.until) n.text = null;
+    el.hidden = !n.text;
+    if (!n.text) return;
+    const [sx, sy] = view.toScreen(a.x, view.surface(a.x) + a.e._h + 8);
+    const w = el.offsetWidth / 2 + 6;
+    el.style.left = `${Math.max(w, Math.min(window.innerWidth - w, sx))}px`;
+    el.style.top = `${sy}px`;
+  }
+
   // ---- each frame -----------------------------------------------------------------------------
   update(dt, now) {
     const g = this.g;
@@ -249,6 +288,7 @@ export class Race {
     } else if (!this.empty) (this.empty = true), g.sound.hollow();
     if (isAlive(st)) this.empty = false;
 
+    if (j.years === 1) this.neighbours(dt, t, st);
     const opts = this.director.update(dt, t, st);
     this.weather(st, opts);
     g.mountain.resting = st.asleep ? 'asleep' : this.silent ? 'shut' : this.director.shot ? 'open' : 'bored';
@@ -292,6 +332,7 @@ export class Race {
     v.water.target = WORLD.waterLevels[0];
     v.setTint(1, 1, 1, 0);
     $('pb-big').hidden = true;
+    $('murmur').hidden = true;
     this.tape.hold = false;
   }
 }

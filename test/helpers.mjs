@@ -5,7 +5,7 @@ export { BALANCE } from '../src/sim/balance.js';
 export { createSim, step, runYears, hashState, cloneSim, yearOf, isAlive, buildPlot, buildRidgeStore, carrySeedUphill, demonstrate, knowers } from '../src/sim/sim.js';
 export { Playback } from '../src/sim/playback.js';
 export { assessRisks } from '../src/sim/risks.js';
-export { future, offer, price, placeBet, settle, startWatch, note, wins, standing, outcome, longReady, longOffer } from '../src/sim/bets.js';
+export { future, offer, price, placeBet, settle, startWatch, note, wins, standing, outcome, longReady, longOffer, purse } from '../src/sim/bets.js';
 export { leaveOmen, takeOmen, omenCost, partOf } from '../src/sim/omens.js';
 export { arrive, showFace } from '../src/sim/visit.js';
 export { makeAsks, answer } from '../src/sim/asks.js';

@@ -3,7 +3,7 @@
 // comes from the valley as it stands now, with the stake already out of it.
 import { BALANCE as B } from '../sim/balance.js';
 import { cloneSim, yearOf } from '../sim/sim.js';
-import { offer, wins, placeBet, longReady, longOffer } from '../sim/bets.js';
+import { offer, wins, placeBet, longReady, longOffer, purse } from '../sim/bets.js';
 import { partOf } from '../sim/omens.js';
 import { S } from './states.js';
 import { $, esc, n0, belief } from './dom.js';
@@ -73,6 +73,8 @@ export class Stakes {
     const g = this.g;
     if (g.tutorial || (g.state !== S.VISIT && g.state !== S.PLANNING)) return;
     g.setState(S.STAKES);
+    this.safeT = 0;
+    g.mountain.hush();
     g.sound.stir();
     this.g.view.face.wantLean = 1;
     this.feels.clear(); // something may have been done since
@@ -80,7 +82,7 @@ export class Stakes {
     this.set(Math.round(this.share * g.sim.belief));
     this.paint();
     this.greet();
-    g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there.');
+    g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there. The mountain pays out of its own purse, and the purse has a bottom.');
   }
   close() {
     if (this.wait) this.telling(false);
@@ -91,23 +93,24 @@ export class Stakes {
   greet() {
     const m = this.g.mountain;
     if (this.g.sim.asleep) return;
-    // The last bet is put to him before he sees any stones.
-    if (this.long && m.say(this.g.sim.won >= B.bets.broke ? 'long-owed' : 'long-hold', { once: true, now: true, words: { won: n0(this.g.sim.won) }, mood: 'wide', after: () => this.telling(false) })) {
+    // The last bet is put to him before he sees any stones. Its stone is there afterwards, for him to pick or not.
+    const broke = purse(this.g.sim) === 0;
+    if (this.long && m.say(broke ? 'long-owed' : 'long-hold', { once: true, now: true, mood: 'wide', after: () => this.telling(false) })) {
       this.greeted = true;
-      this.telling(true);
-      this.choose('long', true);
-      return;
+      return this.telling(true);
     }
     if (this.greeted) return;
     if (!this.ready) return void (!m.busy && m.say('thinking', { mood: 'bored' }));
     this.greeted = true;
     const all = B.bets.years.map((y) => this.offers[y]);
-    m.say(all.every((o) => o.none) ? 'price-none' : this.offers[100].alive === 0 ? 'price-hopeless' : 'price', { mood: 'open', now: !m.now });
+    m.say(all.every((o) => o.none) ? 'price-none' : broke && Math.random() < 0.5 ? 'price-borrowed' : this.offers[100].alive === 0 ? 'price-hopeless' : 'price', { mood: 'open', now: !m.now });
   }
 
   telling(on) {
     this.wait = on;
     this.el.classList.toggle('wait', on);
+    // Whoever was pressing keys to hurry it along has not chosen anything yet.
+    this.safeT = on ? Infinity : performance.now() + 700;
     if (!on && this.g.state === S.STAKES) this.g.sound.stone();
   }
 
@@ -222,7 +225,9 @@ export class Stakes {
         return `<button class="slab ${on ? 'on' : ''} ${y === 1 ? 'thin' : ''}" data-act="slab" data-arg="${y}"><span class="sp">${span(y)}</span><b>${top}</b><span class="cl">${claim}</span>${says ? `<em>${says}</em>` : ''}</button>`;
       };
       const l = this.long ? `<button class="slab gold ${this.pick === 'long' ? 'on' : ''}" data-act="slab" data-arg="long"><span class="sp">The Long Bet · 1,000 years</span><b>everything</b><span class="cl">Anyone at all, after it has done everything it can do. If you win, it sleeps.</span></button>` : '';
-      $('slabs').innerHTML = l + SPANS.map(slab).join('');
+      const left = purse(st);
+      const has = st.asleep ? '' : `<div class="purse">${!left ? 'The mountain has nothing left. This is borrowed.' : `The mountain has ${belief(left)} ${st.won ? 'left to lose' : 'to lose'}`}</div>`;
+      $('slabs').innerHTML = has + l + SPANS.map(slab).join('');
     }
     const o = this.bet;
     const to = `year ${n0(year + this.years)}`;
@@ -237,7 +242,7 @@ export class Stakes {
     this.range.value = this.stake;
     this.range.style.setProperty('--at', `${st.belief ? (100 * this.stake) / st.belief : 0}%`);
     const left = st.belief - this.stake;
-    const none = !o ? '' : o.id === 'long' ? `<span>On it <b>${belief(st.belief)}</b> all of it</span><span>If it comes off: <b>quiet, for good</b></span>` : st.belief > 0
+    const none = !o ? '' : o.id === 'long' ? `<span>On it <b>${belief(st.belief)}</b> all of it</span><span>If it comes off <b>quiet, for good</b></span><span>${st.belief >= st.people.length * 0.6 ? 'Most of them believe in you, and it will keep them brave' : `<b>${n0(st.belief)}</b> of ${n0(st.people.length)} believe in you. The more who do, the braver they will be`}</span>` : st.belief > 0
       ? `<span>On it <b>${belief(this.stake)}</b></span><span>If it comes off <b>${this.stake ? belief(this.stake * o.pays) : 'nothing'}</b></span><span>Stays with them <b>${belief(left)}</b> <small>what keeps them brave</small></span>`
       : '<span>Nobody down there believes in you, so there is nothing to put on it.</span>';
     $('wg-sums').innerHTML = none;
@@ -285,6 +290,7 @@ export class Stakes {
     const o = this.bet;
     const years = this.years;
     if (years !== 1 && !this.offers[this.pick] && this.pick !== 'long') return; // still thinking
+    if (performance.now() < (this.safeT || 0)) return;
     const all = this.stake > 0 && this.stake >= st.belief;
     let line = years === 1 ? null : years === 1000 && Math.random() < 0.5 ? 'go-thousand' : 'go-free';
     let staked = 0;

@@ -3,6 +3,8 @@
 import { isAlive, yearOf } from '../sim/sim.js';
 import { summary } from '../sim/risks.js';
 import { arrive } from '../sim/visit.js';
+import { BALANCE as B } from '../sim/balance.js';
+import { purse } from '../sim/bets.js';
 import { WORLD, groundHeight } from '../sim/world.js';
 import { IDEA } from '../sim/decisions.js';
 import { S } from './states.js';
@@ -150,11 +152,16 @@ export class Arrival {
     if (s.won) {
       sound.won();
       const to = st.belief - this.report.awe;
-      if (s.bet.id !== 'long') this.motes(s.bet.stake + s.prize, () => view.face.mouthAt(), me, this.shown, to, `${n0(s.bet.stake + s.prize)} from the mountain${to >= st.people.length ? '. That is everybody' : ''}`);
+      const left = purse(st);
+      if (s.bet.id !== 'long') this.motes(s.bet.stake + s.prize, () => view.face.mouthAt(), me, this.shown, to, `${n0(s.bet.stake + s.prize)} from the mountain${to >= st.people.length ? '. That is everybody' : ''}`, left ? `It has ${n0(left)} left` : 'It has nothing left');
       const words = { prize: n0(s.prize), k: s.bet.k, of: s.bet.of, streak: st.bets.streak, pays: s.bet.pays };
       const full = to >= st.people.length;
       const key = s.bet.id === 'long' ? null : this.first ? 'won-first' : s.bet.pays >= 8 ? 'won-big' : st.bets.streak >= 3 ? 'won-streak' : full ? 'won-full' : 'won';
       if (key) mountain.say(key, { words, mood: s.bet.pays >= 8 ? 'wide' : 'open', now: true });
+      // How its own purse is doing, as it passes a half, the last of it, and nothing.
+      const had = Math.max(0, B.bets.purse - st.won + s.prize);
+      const at = [[0, 'purse-none'], [B.bets.purse * 0.2, 'purse-low'], [B.bets.purse * 0.5, 'purse-half']].find(([x]) => left <= x);
+      if (at && had > at[0] && s.bet.id !== 'long') mountain.say(at[1], { mood: at[0] ? 'bored' : 'wide' });
     } else {
       sound.lost();
       this.motes(Math.min(24, s.bet.stake), me, () => view.face.mouthAt(), null);
@@ -162,11 +169,11 @@ export class Arrival {
     }
   }
   // Belief on its way, with the figure counting along.
-  motes(n, from, to, a, b, why) {
+  motes(n, from, to, a, b, why, more = '') {
     const { view, sound } = this.g;
     if (a !== null) {
       this.el.querySelector('#ct-bel')?.remove();
-      this.el.insertAdjacentHTML('beforeend', `<div id="ct-bel">${belief(a)}<small>${esc(why)}</small></div>`);
+      this.el.insertAdjacentHTML('beforeend', `<div id="ct-bel">${belief(a)}<small>${esc(why)}${more ? `<br>${esc(more)}` : ''}</small></div>`);
     }
     view.scenes.fly(n, typeof from === 'function' ? from : () => from, to, {
       gap: Math.min(0.06, 1.1 / Math.min(40, Math.max(1, n))), time: 0.85,

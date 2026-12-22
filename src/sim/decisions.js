@@ -147,7 +147,7 @@ export function decisionCount(households, fields) {
 // them with belief. `claim` is the god's side of it and `says` is the mountain's; {n}, {name} and
 // so on are filled in when the bet is made. What each one tests is in bets.js.
 export const BETS = [
-  { id: 'alive', claim: 'Anyone at all', says: 'There will not be a soul.' },
+  { id: 'alive', claim: 'Anyone at all', says: { 10: 'Ten winters. They have six roofs.', 100: 'There will not be a soul.', 1000: 'I will have forgotten there was a valley.' } },
   { id: 'homes', claim: '{n} households', says: 'They will never fill {n} houses.' },
   { id: 'people', claim: '{n} people', says: '{n} of them? They cannot stand each other.' },
   { id: 'stage', claim: 'A {stage}, or better', says: 'A {stage}. From this lot.' },

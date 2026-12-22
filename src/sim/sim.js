@@ -335,8 +335,15 @@ function summer(st, B, year, say, rand) {
   const alive = isAlive(st);
   const stage = st.civ.stage;
   Object.assign(sky, { rain: false, tornado: null, slide: false, erupted: false });
-  if (sky.ash > 0) sky.ash--;
-  else if (sky.fertile > 0) sky.fertile--;
+  if (sky.ash > 0) {
+    sky.ash--;
+    // The one thing the mountain gives back: wild grain, for whoever lasted long enough to see it.
+    if (sky.ash === 0 && alive && st.long && st.long.done && !st.long.green) {
+      st.long.green = true;
+      st.stores.low.seed += B.long.green;
+      say(3, 'recovery', 'The ash stopped. Something green came up through it that nobody had planted.');
+    }
+  } else if (sky.fertile > 0) sky.fertile--;
 
   // The volcano: smoke for a few years, then the eruption. In the Long Bet it goes up on the year
   // it has chosen, and again each summer until it has nothing left.

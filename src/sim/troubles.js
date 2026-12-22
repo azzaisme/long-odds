@@ -140,7 +140,9 @@ export function troubles(st, B, year, say, destroy, remove) {
 export function frighten(st, amount) {
   st.dread += amount;
 }
-export const courage = (st, B) => B.dread.courage + (st.people.length ? (B.dread.belief * Math.min(st.belief, st.people.length)) / st.people.length : 0) + (st.idol.shape === 'self' ? B.dread.known : 0);
+// What was put on the Long Bet still counts: they know what it is for.
+const faith = (st) => Math.max(st.people.length ? Math.min(1, st.belief / st.people.length) : 0, (st.long && !st.asleep && st.long.faith) || 0);
+export const courage = (st, B) => B.dread.courage + B.dread.belief * faith(st) + (st.idol.shape === 'self' ? B.dread.known : 0);
 // Each winter: past their courage, households pack up. The last few follow each other out.
 export function flight(st, B, year, say, remove) {
   const D = B.dread;

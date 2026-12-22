@@ -8,7 +8,8 @@ import { yearOf, knowers, builtPlots, forestCover } from '../sim/sim.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-export function murmur(st, h, visit) {
+// `gone`: he has stepped out, and they are talking among themselves.
+export function murmur(st, h, visit, gone) {
   const year = yearOf(st);
   const out = [];
   const say = (weight, ...lines) => { for (let i = 0; i < weight; i++) out.push(pick(lines)); };
@@ -20,19 +21,20 @@ export function murmur(st, h, visit) {
   const sky = st.sky;
 
   // The god.
-  if (visit === 1) say(2, 'Who is that, the blue one?', 'Did you see? It walks without touching the grass.', 'Not from downriver, that one.');
+  if (gone) say(2, 'He has gone again. Did you see where?', 'Do you think it can still hear us?', 'There was blue light on the grass this morning. It has worn off.', 'My mother says he comes back. She says it might not be while we are here.');
+  else if (visit === 1) say(2, 'Who is that, the blue one?', 'Did you see? It walks without touching the grass.', 'Not from downriver, that one.');
   else say(1, 'The blue one is back.', 'Grandmother said you would come again.', 'You were here before I was born, they say.');
   if (year > 0 && st.year0.shortage <= 0.001) say(1, 'We leave grain at the shrine for you.');
   else if (year > 0) say(1, 'There was nothing to leave at the shrine this year. Forgive us.');
 
   // What they carved, what they heard, and how they are taking it.
-  if (st.idol.shape !== 'self') say(3, `You do not look much like ${idolName(st.idol)}.`, 'You are shorter than the statue.', st.idol.words ? `It is written down: "${st.idol.words}"` : 'We made a statue. Do not be angry.');
+  if (st.idol.shape !== 'self' && !gone) say(3, `You do not look much like ${idolName(st.idol)}.`, 'You are shorter than the statue.', st.idol.words ? `It is written down: "${st.idol.words}"` : 'We made a statue. Do not be angry.');
   if (st.omenUses.winter) say(1, 'My grandmother ate from that pot all winter. She counted.');
   if (st.omenUses.river) say(1, 'The river stopped once. It stood there like a cow.');
-  if (st.omenUses.road) say(1, 'My people came over the hill because a blue light pointed. That was you?');
+  if (st.omenUses.road) say(1, 'My people came over the hill because a blue light pointed.');
   if (st.omenUses.quiet) say(2, 'The mountain was going to. Then it did not.');
   if (st.prophet && year < st.prophet.until) say(2, `${st.prophet.name} says you like onions.`, `${st.prophet.name} says you said to say that.`);
-  if (visit > 1) say(1, 'The mountain said a number last night. Nobody will repeat it.', 'It talks to you, the mountain? What does it say?');
+  if (visit > 1 && !gone) say(1, 'The mountain said a number last night. Nobody will repeat it.', 'It talks to you, the mountain? What does it say?');
   if (st.dread > courage(st, B) * 0.65 && st.stats.peakStage >= 1) say(4, 'We have a cart. I am only saying we have a cart.', 'My brother went over the hill. He says there are other valleys.', 'One thing and then another thing. I am tired.');
   else if (st.belief > st.people.length * 0.6) say(1, 'We are not afraid. Should we be afraid?');
 

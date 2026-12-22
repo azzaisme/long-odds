@@ -710,7 +710,7 @@ export class Game {
     } else if (s === S.PLAYBACK) {
       const now = performance.now();
       opts = { ...opts, ...(this.race.pb ? this.race.update(dt, now) : this.departing(dt, now)) };
-      this.updateMurmur(dt, null);
+      if (this.jump.years > 1 || !this.race.pb) this.updateMurmur(dt, null);
       if (this.race.pb && this.race.pb.finished) {
         this.race.end();
         this.arrival.begin(this.jump, this.race.watch);

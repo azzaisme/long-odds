@@ -1,6 +1,7 @@
 // What this browser remembers between runs: how long each valley has lasted, what has been seen and
 // done, which valleys are open, and the run that was going on when the page was closed.
 import { IDOLS, LANDS } from '../sim/decisions.js';
+import { purse } from '../sim/bets.js';
 
 const BOOK = 'long-odds-book';
 const RUN = 'long-odds-run';
@@ -24,6 +25,7 @@ export const DEEDS = [
   { id: 'long-shot', name: '25 to 1', line: 'It paid. It is still talking about it.', is: (c) => won(c) && c.settled.bet.pays >= 25 },
   { id: 'back', name: 'Somebody came back', line: 'They had been past the hills. They would not say.', is: (c) => c.jump && c.jump.seen.thread && c.jump.seen.thread.ev.good },
   { id: 'bargain', name: 'A private arrangement', line: 'One family, forty dry years.', is: (c) => c.st.actions.some((a) => a.ask === 'bargain' && a.option === 0) },
+  { id: 'bank', name: 'Nothing left to lose', line: 'It turned the purse upside down. There was a beetle in it.', is: (c) => won(c) && c.settled.bet.id !== 'long' && purse(c.st) === 0 },
   { id: 'city', name: 'A city', line: 'People who have never met, all in one place.', is: (c) => c.st.stats.peakStage >= 3 },
   { id: 'millennium', name: 'A thousand years', line: 'Nobody you met is anybody they have heard of.', is: (c) => c.years >= 1000 },
   { id: 'hold', name: 'The Hold', line: 'One roof. Everybody. The meetings are terrible.', is: (c) => c.st.stats.peakStage >= 4 },

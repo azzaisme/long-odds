@@ -50,6 +50,7 @@ export class Director {
     this.years = years;
     this.shots = [];
     this.shot = null;
+    this.who = null;
     this.phase = Math.random() * 6;
     this.lastHome = [560, groundHeight(560)];
     if (!plan || !when) return;
@@ -76,6 +77,8 @@ export class Director {
     if (l.length) this.lastHome = l[l.length - 1];
     return l.length ? [l[0][0], l[l.length - 1][0]] : [this.lastHome[0] - 60, this.lastHome[0] + 60];
   }
+  // Stay with somebody: a function giving where they are, or null.
+  follow(who) { this.who = who; }
   // Returns the options for View.update that belong to the camera and the hour.
   update(dt, t, st) {
     const cam = this.v.cam;
@@ -99,6 +102,11 @@ export class Director {
       cam.tx = x + (f.last ? 0 : Math.sin(t * 0.5 + this.phase) * 8);
       cam.ty = groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, x))) + 40 + (f.up || 0) + (f.last ? inside * 2 : 0);
       o.camRate = 4.2;
+    } else if (this.who) {
+      cam.tzoom = this.zoom(460, 330);
+      cam.tx = this.who();
+      cam.ty = groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, cam.tx))) + 40;
+      o.camRate = 2.2;
     } else {
       // A slow walk up and down past the houses, wider the faster the years go.
       const w = { 1: 520, 10: 700, 100: 900, 1000: 1200 }[this.years];

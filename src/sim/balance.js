@@ -218,11 +218,13 @@ export const BALANCE = {
     ladder: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 33, 50, 100], // N to 1
     likely: 0.55, // it will not bet on anything likelier than this
     hopeless: { 10: 10, 100: 20, 1000: 33 }, // price when it saw no future with anyone in it
-    broke: 250, // won from it in one run, at which it offers the Long Bet
+    purse: 50, // belief the mountain has to lose in one valley; when that is gone it offers the Long Bet
   },
   omen: { winterFrom: 0.12, seed: 5, roadAt: 3, roadFood: 9, roadSeed: 3 },
-  // The Long Bet: the mountain erupts at full strength partway through a thousand years.
-  long: { years: 1000, from: 300, to: 600, blasts: 4, loss: 0.3, lossHold: 0.12, stores: 0.25, ash: [0.1, 0.25, 0.4, 0.6, 0.8] },
+  // The Long Bet: the mountain erupts at full strength partway through a thousand years. `loss` is the
+  // chance of each house going at each of its eruptions, `stores` the share of the stores that goes too,
+  // `green` the seed that comes up by itself when the ash clears.
+  long: { years: 1000, from: 300, to: 600, blasts: 4, loss: 0.38, lossHold: 0.15, stores: 0.3, green: 5, ash: [0.1, 0.25, 0.4, 0.6, 0.8] },
   idol: { chance: { 1: 0, 10: 0.3, 100: 1, 1000: 1 } }, // chance they have misremembered the god, by years away
   asks: { most: 2, calm: 40, prophet: 80, away: [18, 45], back: 0.65, rare: 0.45, feastFood: 0.4, dreamer: 10, teach: 0.08, little: 0.08, much: 0.16 },
 

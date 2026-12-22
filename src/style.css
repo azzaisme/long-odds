@@ -242,6 +242,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #stakes.wait { background: linear-gradient(180deg, transparent 50%, #07050b99); pointer-events: none; }
 #stakes.wait > * { transform: translateY(60px); opacity: 0; }
 #slabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(1040px, 100%); }
+.purse { grid-column: 1 / -1; text-align: center; font-size: 13.5px; color: var(--ink); text-shadow: 0 1px 0 #000c, 0 0 10px #000c; }
 #ui .slab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 142px; padding: 10px 12px 12px; font-family: var(--text); text-align: center; color: var(--ink); border: 1px solid #0a0709; border-radius: 2px;
   background: linear-gradient(180deg, #3b323bf5, #241d24f5 60%, #1b161bf5); box-shadow: inset 0 2px 0 #ffffff1f, inset 0 -5px 0 #0006, 0 7px 0 #0b080b, 0 14px 22px #0009; transition: transform 0.09s; }
 #ui .slab:hover { background: linear-gradient(180deg, #494049f5, #2d252df5 60%, #221b22f5); }
@@ -314,13 +315,13 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #pb-hurry { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 16px; padding: 4px 12px; background: #0d111cd9; }
 
 /* ---- the count ---------------------------------------------------------------------------- */
-#count { position: absolute; left: 7vw; top: 8%; width: min(360px, 40vw); text-shadow: 0 2px 0 #000c, 0 0 18px #000c; }
-#ct-year { font-size: 17px; color: var(--gold); font-weight: 600; }
-#ct-n { font: 700 124px/0.95 var(--head); min-height: 118px; color: var(--dim); }
+#count:not([hidden]) { position: absolute; left: 6vw; top: 7%; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 30px; align-items: start; max-width: 50vw; text-shadow: 0 2px 0 #000c, 0 0 18px #000c; }
+#ct-year { grid-column: 1 / -1; font-size: 17px; color: var(--gold); font-weight: 600; }
+#ct-n { grid-area: 2 / 1 / 5 / 2; font: 700 124px/0.95 var(--head); min-height: 118px; color: var(--dim); }
 #ct-n.all, #ct-n:has(small) { color: #fff3c4; }
 #ct-n small { display: block; font: 400 17px/1.3 var(--text); color: var(--ink); }
 #ct-n.none { color: #9aa3ba; }
-#ct-bet { margin-top: 14px; font-size: 17px; animation: rise 0.25s both; }
+#ct-bet { grid-area: 2 / 2; margin-top: 8px; font-size: 17px; animation: rise 0.25s both; }
 #ct-bet span { display: block; }
 #ct-bet .read { color: var(--dim); font-size: 15px; }
 #ct-bet .read b { color: var(--ink); font-size: 20px; }
@@ -328,7 +329,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #ct-bet.won strong { color: var(--good); }
 #ct-bet.lost strong { color: var(--danger); }
 @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.4); } }
-#ct-bel { margin-top: 14px; font-size: 30px; line-height: 1.15; font-weight: 600; }
+#ct-bel { grid-area: 3 / 2; margin-top: 12px; font-size: 30px; line-height: 1.15; font-weight: 600; }
 #ct-bel small { display: block; font-size: 14px; font-weight: 400; }
 
 #ruinbar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: min(840px, 94vw); display: flex; gap: 16px; align-items: center; justify-content: space-between; pointer-events: auto; animation: rise 0.3s; }
@@ -441,7 +442,7 @@ body.fingers #hint { bottom: 70px; }
   #pb-big span { font-size: 13px; }
   #pb-big { bottom: 44px; }
   #pb-hurry { left: auto; right: 10px; bottom: 8px; transform: none; }
-  #count { left: 4vw; top: 6%; width: 36vw; }
+  #count:not([hidden]) { left: 4vw; top: 6%; column-gap: 20px; max-width: 52vw; }
   #ct-year { font-size: 14px; }
   #ct-n { font-size: 64px; min-height: 60px; }
   #ct-n small { font-size: 13px; }
@@ -537,13 +538,12 @@ body.fingers #hint { bottom: 70px; }
   #pb-big { bottom: 25vh; }
   #pb-hurry { bottom: 5vh; }
   #captions li { font-size: 13.5px; }
-  #count:not([hidden]) { left: 5vw; right: 5vw; top: 5%; width: auto; display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: start; }
-  #ct-year { grid-column: 1 / -1; }
-  #ct-n { grid-area: 2 / 1 / 4 / 2; font-size: 88px; min-height: 84px; }
+  #count:not([hidden]) { left: 5vw; right: 5vw; top: 5%; column-gap: 18px; max-width: none; }
+  #ct-n { font-size: 88px; min-height: 84px; }
   #ct-n small { width: min-content; min-width: 104px; font-size: 15px; }
-  #ct-bet { grid-area: 2 / 2; font-size: 15px; margin-top: 4px; }
+  #ct-bet { font-size: 15px; margin-top: 4px; }
   #ct-bet strong { font-size: 32px; border-width: 3px; }
-  #ct-bel { grid-area: 3 / 2; margin-top: 8px; font-size: 24px; }
+  #ct-bel { margin-top: 8px; font-size: 24px; }
   #pb-stand { display: block; }
   /* Stones two by two, and the wager under them. */
   body[data-state='stakes'] #top { display: none; }

@@ -1,4 +1,4 @@
-import { test, assert, BALANCE, BETS, RIDGE, arrive, buildPlot, buildRidgeStore, createSim, demonstrate, future, hashState, isAlive, leaveOmen, longOffer, longReady,
+import { test, assert, BALANCE, BETS, RIDGE, arrive, buildPlot, buildRidgeStore, createSim, demonstrate, future, hashState, isAlive, leaveOmen, longOffer, longReady, purse,
   note, offer, outcome, placeBet, playVisit, prepared, price, runYears, settle, standing, startWatch, wins, yearOf } from './helpers.mjs';
 
 const look = (st, years, n = 24, tag = 'price') => Array.from({ length: n }, (_, i) => future(st, years, i, tag));
@@ -116,8 +116,9 @@ test('the Long Bet takes everything, sends the mountain up four summers running,
       runYears(st, y);
     }
     if (!isAlive(st)) continue;
-    assert.equal(longReady(st), st.civ.stage >= 4 || st.won >= BALANCE.bets.broke);
-    st.won = BALANCE.bets.broke;
+    assert.equal(purse(st), Math.max(0, BALANCE.bets.purse - st.won));
+    assert.equal(longReady(st), st.civ.stage >= 4 || purse(st) === 0);
+    st.won = BALANCE.bets.purse;
     assert.equal(longReady(st), true);
     st.belief = st.people.length;
     for (const id of ['winter', 'road']) leaveOmen(st, id, 'you');

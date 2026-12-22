@@ -144,6 +144,7 @@ export const Visit = {
   },
 
   // The nearest villagers within reach who do not yet hold the practice.
+  // The houses of the nearest villagers who could still learn it (null: of anybody near).
   witnesses(practice = 'seed') {
     const a = this.me();
     if (!a) return [];
@@ -151,7 +152,7 @@ export const Visit = {
     for (const [id, v] of this.view.actors) {
       if (id < 0 || v.leaving) continue;
       const h = this.hh(id);
-      if (h && !holds(h, practice) && Math.abs(v.x - a.x) <= B.teachRadius) out.push({ h, d: Math.abs(v.x - a.x) });
+      if (h && (practice === null || !holds(h, practice)) && Math.abs(v.x - a.x) <= B.teachRadius) out.push({ h, d: Math.abs(v.x - a.x) });
     }
     return out.sort((p, q) => p.d - q.d).slice(0, B.teachWitnesses).map((o) => o.h);
   },
@@ -438,14 +439,15 @@ export const Visit = {
     $('year').textContent = `Year ${n0(s.year)}`;
     $('visit').textContent = this.tutorial ? `Tutorial · ${s.stageName}` : `${s.stageName}${best > 0 ? (s.year > best ? ' · your longest' : ` · longest ${n0(best)}`) : ''}`;
     const known = IDEAS.filter((i) => holders(st, i.id)).length;
+    const tight = window.innerWidth <= 620;
     const chip = (cls, value, label, tip) => `<div class="chip ${cls}" title="${esc(tip)}"><i class="ico ${cls}"></i><b>${value}</b><small>${label}</small></div>`;
     $('stats').innerHTML =
-      (this.tutorial ? '' : chip('belief', n0(st.belief), 'believe in you', `${n0(st.belief)} of ${st.people.length} people believe in you. It is what you bet with and what omens cost. What you leave unspent keeps them brave.`)) +
-      chip('people', s.people, `in ${plural(s.households, 'house')}`, `${s.people} people in ${s.households} houses, of ${st.lines.filter((l) => st.people.some((p) => p.lines.includes(l.id))).length} family lines`) +
+      (this.tutorial ? '' : chip('belief', n0(st.belief), tight ? 'belief' : 'believe in you', `${n0(st.belief)} of ${st.people.length} people believe in you. It is what you bet with and what omens cost. What you leave unspent keeps them brave.`)) +
+      chip('people', s.people, tight ? plural(s.households, 'house') : `in ${plural(s.households, 'house')}`, `${s.people} people in ${s.households} houses, of ${st.lines.filter((l) => st.people.some((p) => p.lines.includes(l.id))).length} family lines`) +
       chip('food', n0(s.food), 'food', `Food in store: ${n0(s.food - s.foodRidge)} in the granary, ${n0(s.foodRidge)} on the ridge. Work is paid for out of this.`) +
       chip('seed', `${n0(s.seedLow)}${s.ridgeStore ? `<u>+${n0(s.seedRidge)}▲</u>` : ''}`, 'seed', s.ridgeStore ? `${n0(s.seedLow)} seed in the lowland granary, ${n0(s.seedRidge)} in the ridge store` : `${n0(s.seedLow)} seed, all in the lowland granary. There is no ridge store.`) +
-      chip('fields', `${s.fieldsLow}<u>+${s.fieldsRidge}▲</u>`, s.damaged ? `fields · ${s.damaged} silted` : 'fields', `${s.fieldsLow} floodplain fields and ${s.fieldsRidge} ridge fields${s.damaged ? `; ${s.damaged} buried in flood silt` : ''}`) +
-      chip('wood', n0(s.wood), `wood · ${Math.round((s.coverWest + s.coverEast) * 50)}% forest`, `${n0(s.wood)} cut timber. The west forest is ${Math.round(s.coverWest * 100)}% standing, the east ${Math.round(s.coverEast * 100)}%. Game: ${n0(st.forest.game.west)} west, ${n0(st.forest.game.east)} east.`) +
+      chip('fields', `${s.fieldsLow}<u>+${s.fieldsRidge}▲</u>`, s.damaged && !tight ? `fields · ${s.damaged} silted` : 'fields', `${s.fieldsLow} floodplain fields and ${s.fieldsRidge} ridge fields${s.damaged ? `; ${s.damaged} buried in flood silt` : ''}`) +
+      chip('wood', n0(s.wood), tight ? 'wood' : `wood · ${Math.round((s.coverWest + s.coverEast) * 50)}% forest`, `${n0(s.wood)} cut timber. The west forest is ${Math.round(s.coverWest * 100)}% standing, the east ${Math.round(s.coverEast * 100)}%. Game: ${n0(st.forest.game.west)} west, ${n0(st.forest.game.east)} east.`) +
       chip('ideas', `${known}<u>/${IDEAS.length}</u>`, 'ideas', `${known} of ${IDEAS.length} ideas are kept by someone. ${s.knowers} houses know how to save seed.`);
   },
 
@@ -464,9 +466,10 @@ export const Visit = {
     let html = '';
     if (visit && a && this.picking) {
       prompt.hidden = true;
-      html = `<h3>Teach an idea</h3><p>You know all six. Everyone old enough in the houses of the three nearest villagers learns it. Each lesson costs ${B.workCost.teach} food. <button data-act="teach" class="cancel">Cancel <kbd>Esc</kbd></button></p><div class="plist">${PRACTICES.map((p, i) => {
+      const near = this.witnesses(null).length;
+      html = `<h3>Teach an idea</h3><p>${near ? 'You know all six. Everyone old enough in the houses of the three nearest villagers learns it.' : '<b>Nobody is close enough to hear you.</b> Walk up to some villagers.'} Each lesson costs ${B.workCost.teach} food. <button data-act="teach" class="cancel">Cancel <kbd>Esc</kbd></button></p><div class="plist">${PRACTICES.map((p, i) => {
         const who = this.witnesses(p.id);
-        return `<button data-act="teach" data-arg="${p.id}" ${who.length && afford('teach') ? '' : 'disabled'}><kbd>${i + 1}</kbd> <b>${esc(p.name)}</b> <small>${holders(st, p.id)}/${st.households.length} houses keep it${who.length ? ` · would teach ${esc(who.map((h) => h.name).join(', '))}` : ' · nobody new in reach'}</small><span>${esc(p.does)}</span>${touch(p.t)}</button>`;
+        return `<button data-act="teach" data-arg="${p.id}" ${who.length && afford('teach') ? '' : 'disabled'}><kbd>${i + 1}</kbd> <b>${esc(p.name)}</b> <small>${holders(st, p.id)}/${st.households.length} houses keep it${who.length ? ` · would teach ${esc(who.map((h) => h.name).join(', '))}` : near ? ' · everyone near you knows it' : ''}</small><span>${esc(p.does)}</span>${touch(p.t)}</button>`;
       }).join('')}</div>`;
     } else if (t) {
       const k = t.kind === 'ask' ? this.askers[t.id] : null;

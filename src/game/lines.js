@@ -62,6 +62,7 @@ export const LINES = {
   price: ['I price the valley as I find it. What you do after that is your business.', 'These are my numbers. I looked once. I do not look twice.', 'Pick one. I am not going anywhere.'],
   'price-hopeless': ['I looked at a good many futures. I did not see anybody in them. Pick one, it is nearly free money.', 'There is nobody down there in any future I can see. I will give you a silly number.'],
   'price-none': ['They will be fine, as far as I can tell. I do not bet on fine.', 'Anything I would bet on, you would win. So, no.'],
+  'price-borrowed': ['I have borrowed some. Do not ask who from.', 'There is a glacier that owed me a favour. We can go on.', 'These are still my numbers. The belief is somebody else’s.'],
   'price-worse': ['You have made it worse since I looked. I would like that noted.'],
   'price-better': ['You have been busy. I did not see that when I looked.'],
   thinking: ['I am thinking. It takes as long as it takes.', 'Give me a moment. There are a lot of futures and most of them are short.'],
@@ -92,6 +93,9 @@ export const LINES = {
   'won-first': ['Luck.', 'That happens. Once.'],
   'won-streak': ['That is {streak} in a row. I am going to change the numbers.', '{streak}. I am looking at you differently now.'],
   'won-big': ['{pays} to 1. I would like to see your hands.', 'At {pays} to 1. I was not going to pay that, and now I am paying that.'],
+  'purse-half': ['That is half of what I have. I was saving it.', 'I had twice as much as this when you turned up.'],
+  'purse-low': ['I can see the bottom of the purse from here. I have never seen the bottom of it before.', 'There is not much left in here. There is some gravel.'],
+  'purse-none': ['That was the last of it. Come and see me before you go anywhere.', 'It is empty. I have looked twice. We should talk, before you step out again.'],
   'won-full': ['They cannot believe any harder than that. I will owe you the rest.'],
   lost: ['Alive, yes. That was not the bet.', 'I will take that.', 'They are here. The thing you said is not here.'],
   'lost-count': ['{now}. You said {need}.', '{need}, you said. I make it {now}.', '{now}. I counted twice, out of kindness.'],
@@ -122,7 +126,7 @@ export const LINES = {
   'idol-prophet': ['That is not your nose.'],
 
   // The Long Bet.
-  'long-owed': [['I owe you {won}. I do not have {won}. I have a mountain.', 'So. One more. A thousand years. Somewhere in the middle of it I will do everything I can do, four summers running.', 'If anyone at all is left afterwards, I will go to sleep, and I will stay asleep.']],
+  'long-owed': [['You have had everything I had. All I have left is a mountain.', 'So. One more. A thousand years. Somewhere in the middle of it I will do everything I can do, four summers running.', 'If anyone at all is left afterwards, I will go to sleep, and I will stay asleep.']],
   'long-hold': [['That is a very large house.', 'I have been thinking about it. I have never seen one last. So: one more bet. A thousand years, and in the middle of it I will do everything I can do, four summers running.', 'If anyone at all is left afterwards, I will go to sleep, and I will stay asleep.']],
   'long-go': [['Good.', 'Nothing personal.']],
   'long-first': ['Here it is.'],
