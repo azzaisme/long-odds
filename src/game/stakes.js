@@ -82,7 +82,7 @@ export class Stakes {
     this.set(Math.round(this.share * g.sim.belief));
     this.paint();
     this.greet();
-    g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there. It pays in believers, out of its own purse, and the purse has a bottom.');
+    if (!g.sim.asleep) g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there. It pays in believers, out of its own purse, and the purse has a bottom.');
   }
   close() {
     if (this.wait) this.telling(false);

@@ -348,8 +348,9 @@ export const Visit = {
   updateTips(dt) {
     const el = $('tip');
     const betting = this.state === S.STAKES;
-    // On a small screen there is room for the mountain or for a hint.
-    const may = ((this.state === S.VISIT && !this.guide && !this.picking && !(this.cardT > 0)) || betting) && !(this.mountain.busy && small());
+    // A hint never lies over what the mountain is saying. On a small screen there is no room for both.
+    const clash = this.mountain.busy && (small() || this.mountain.el.getBoundingClientRect().left < el.parentNode.getBoundingClientRect().right);
+    const may = ((this.state === S.VISIT && !this.guide && !this.picking && !(this.cardT > 0)) || betting) && !clash;
     const mine = this.tip && (this.tip.id === 'stakes') === betting;
     if (this.tip && ((may && mine && (this.tip.t -= dt) <= 0) || (this.tip.id === 'stakes' && !betting))) (this.tip = null), (el.hidden = true);
     if (!this.tip && may && this.tips.length && !this.mountain.busy) {
@@ -508,7 +509,7 @@ export const Visit = {
     } else prompt.hidden = true;
     const step = !this.picking ? this.guideStep(t) : null;
     const arrow = $('arrow');
-    // The hint stands on top of the card; on a phone held sideways the card is up under the top row, so it leads the card.
+    // On a phone held sideways there is no corner to spare, so the guide leads the card.
     const gHtml = step ? `<div class="guide"><span>${step.text}</span><button data-act="skip-guide" title="Stop the hints">✕</button></div>` : '';
     const joined = low();
     if (joined) html = gHtml + html;
@@ -530,12 +531,12 @@ export const Visit = {
       box.innerHTML = html;
     }
     box.hidden = !html;
-    // Hints and notices stand on top of the card, wherever its top is, unless that would hide him.
+    // Notices stand on top of the card, wherever its top is, unless that would hide him.
     if (!a) return;
     const top = (html ? box : $('strip').hidden ? $('bar') : $('strip')).getBoundingClientRect().top;
     const [, feet] = this.view.toScreen(a.x, groundHeight(a.x));
     if (top !== this.noteTop) (this.noteTop = top), document.body.style.setProperty('--notes', `${Math.round(window.innerHeight - top + 8)}px`);
     $('notes').classList.toggle('high', top - $('notes').offsetHeight - 10 < feet);
-    if (html && !joined && !this.picking) this.lift = Math.min(LIFT, Math.max(this.lift, this.lifted + (feet + 10 - top) / this.view.viewRect.zoom));
+    if (html && !joined && !this.picking) this.lift = Math.min(LIFT, Math.max(this.lift, (this.view.settled(groundHeight(a.x)) + 10 - top) / this.view.cam.tzoom));
   },
 };

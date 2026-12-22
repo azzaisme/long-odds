@@ -93,8 +93,10 @@ export function price(k, n, streak = 0, B = BALANCE) {
 }
 
 const STAGE = ['hamlet', 'village', 'town', 'city', 'Hold'];
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const roofs = (n) => `${COUNT[n] || n} roof${n === 1 ? '' : 's'}`;
 const words = (st, bet) => ({
-  n: bet.n >= 1000 ? `${Math.floor(bet.n / 1000)},${String(bet.n % 1000).padStart(3, '0')}` : bet.n, name: bet.line === undefined ? '' : st.lines[bet.line].name, idea: bet.idea ? IDEA[bet.idea].name.toLowerCase() : '', side: bet.side, stage: STAGE[bet.n] || '',
+  n: bet.n >= 1000 ? `${Math.floor(bet.n / 1000)},${String(bet.n % 1000).padStart(3, '0')}` : bet.n, name: bet.line === undefined ? '' : st.lines[bet.line].name, idea: bet.idea ? IDEA[bet.idea].name.toLowerCase() : '', side: bet.side, stage: STAGE[bet.n] || '', roofs: roofs(st.households.length),
 });
 
 // Every bet worth making on this set of futures, with how often it came off.
@@ -171,10 +173,13 @@ export const purse = (st, B = BALANCE) => Math.max(0, B.bets.purse - st.won);
 export const longReady = (st, B = BALANCE) => !st.asleep && !st.fate && (st.civ.stage >= 4 || purse(st, B) === 0);
 export const longOffer = (st, B = BALANCE) => dress(st, { id: 'long', years: B.long.years, k: null, of: null, pays: null });
 
-export function dress(st, bet) {
+export function dress(st, bet, B = BALANCE) {
   const w = words(st, bet);
   const { claim, says } = BET[bet.id];
-  return { ...bet, claim: capital(fill(claim, w)), says: capital(fill(typeof says === 'string' ? says : says[bet.years], w)) };
+  // Its remark is one of a few. The same kind of bet on two stones never gets the same one.
+  const list = Array.isArray(says) ? says : says[bet.years];
+  const remark = list[(hashSeed('says', st.seed, st.tick, bet.id) + Math.max(0, B.bets.years.indexOf(bet.years))) % list.length];
+  return { ...bet, claim: capital(fill(claim, w)), says: capital(fill(remark, w)) };
 }
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 

@@ -9,6 +9,8 @@
   font-family: var(--text);
 }
 * { box-sizing: border-box; }
+/* The headline font joins fi and fl into something that reads as a capital A: Ridge Aeld. */
+*, ::before, ::after { font-variant-ligatures: none !important; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #10131d; color: var(--ink); overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; touch-action: none; }
@@ -70,11 +72,12 @@ b.good { color: var(--good); } b.bad { color: var(--danger); }
 #tools { display: flex; gap: 6px; align-items: center; padding: 6px 8px; }
 #tools button { width: 34px; height: 34px; padding: 0; }
 
-/* Notes under the top row: the first-visit guide, a hint, and what just happened. */
-#notes { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); width: min(720px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 12; }
-/* While he walks about they stand on top of the card, out of the mountain's face. */
-body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: auto; bottom: var(--notes, 210px); flex-direction: column-reverse; }
-#guide, #tip { width: 100%; padding: 7px 12px; pointer-events: auto; }
+/* The first-visit guide and the hints have one place, in the corner under the year. */
+#hints { position: absolute; left: 14px; top: 78px; width: min(330px, 92vw); }
+#guide, #tip { padding: 9px 12px 10px; pointer-events: auto; }
+/* What just happened stands on top of the card, out of the mountain's face, unless it would hide him. */
+#notes { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); width: min(720px, 92vw); display: flex; justify-content: center; z-index: 12; }
+body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: auto; bottom: var(--notes, 210px); }
 #tip { box-shadow: inset 0 0 0 1px #7cc4ff55, 0 6px 18px #0007; }
 #toast { max-width: 100%; text-align: center; background: #0d111ce0; border: 1px solid var(--gold); box-shadow: 0 6px 18px #0007; padding: 6px 14px; }
 #toast.bad { border-color: var(--danger); }
@@ -327,7 +330,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #ct-n.none { color: #9aa3ba; }
 #ct-bet { grid-area: 2 / 2; margin-top: 8px; font-size: 17px; animation: rise 0.25s both; }
 #ct-bet span { display: block; }
-#ct-bet .read { color: var(--dim); font-size: 15px; }
+#ct-bet .read { font-size: 15px; }
 #ct-bet .read b { color: var(--ink); font-size: 20px; }
 #ct-bet strong { display: inline-block; margin-top: 8px; padding: 0 14px 2px; font: 700 42px/1.1 var(--head); border: 4px solid; transform: rotate(-5deg); animation: stamp 0.2s cubic-bezier(0.3, 1.3, 0.5, 1) both; text-shadow: none; background: #0d111cb3; }
 #ct-bet.won strong { color: var(--good); }
@@ -408,10 +411,10 @@ body.fingers #hint { bottom: 70px; }
   .ico { width: 11px; height: 11px; }
   #tools { padding: 3px 6px; }
   #tools button { width: 30px; height: 28px; }
-  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 104px; bottom: auto; flex-direction: column; }
+  #hints { top: 104px; left: 50%; transform: translateX(-50%); width: min(720px, 92vw); }
+  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 104px; bottom: auto; }
   #card { top: 34%; }
-  #context:has(.ask) ~ #notes #tip { display: none; }
-  #notes:has(#toast:not([hidden])) #tip { display: none; }
+  #context:has(.ask) ~ #hints #tip, #hints:has(~ #notes #toast:not([hidden])) #tip { display: none; }
   #tip .guide, #guide .guide { font-size: 12.5px; }
   #toast { font-size: 13px; padding: 4px 10px; }
   #strip { height: 22px; }
@@ -459,7 +462,7 @@ body.fingers #hint { bottom: 70px; }
   #ct-bel small:not(:last-child) { display: none; }
   /* Stones on the left, the wager on the right. */
   body[data-state='stakes'] #top { display: none; }
-  body[data-state='stakes'] #notes { top: 6px; }
+  body[data-state='stakes'] #notes, body[data-state='stakes'] #hints { top: 6px; }
   #stakes { flex-direction: row; align-items: flex-end; justify-content: center; gap: 8px; padding: 0 8px 8px; background: linear-gradient(180deg, transparent 20%, #07050bcc 52%); }
   #slabs { grid-template-columns: 1fr 1fr; gap: 7px; flex: 1 1 0; }
   #ui .slab { min-height: 0; height: 104px; padding: 6px 8px; gap: 1px; box-shadow: inset 0 2px 0 #ffffff1f, 0 4px 0 #0b080b; overflow: hidden; }
@@ -501,8 +504,9 @@ body.fingers #hint { bottom: 70px; }
   .chip b { font-size: 14px; }
   .chip small { display: block; font-size: 9px; letter-spacing: 0; }
   .ico { width: 11px; height: 11px; }
-  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 132px; bottom: auto; flex-direction: column; width: calc(100vw - 12px); }
-  #notes:has(#toast:not([hidden])) #tip { display: none; }
+  #hints { top: 132px; left: 6px; width: calc(100vw - 12px); }
+  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 132px; bottom: auto; width: calc(100vw - 12px); }
+  #hints:has(~ #notes #toast:not([hidden])) #tip { display: none; }
   #toast { font-size: 13px; }
   #strip { height: 26px; width: calc(100vw - 16px); }
   body.fingers #strip { bottom: calc(116px + env(safe-area-inset-bottom)); }
@@ -555,7 +559,7 @@ body.fingers #hint { bottom: 70px; }
   #pb-stand { display: block; }
   /* Stones two by two, and the wager under them. */
   body[data-state='stakes'] #top { display: none; }
-  body[data-state='stakes'] #notes { top: 6px; }
+  body[data-state='stakes'] #notes, body[data-state='stakes'] #hints { top: 6px; }
   #stakes { padding: 0 6px 8px; gap: 9px; }
   #slabs { grid-template-columns: 1fr 1fr; gap: 8px; }
   #ui .slab { min-height: 104px; padding: 7px 8px 9px; }

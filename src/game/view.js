@@ -779,8 +779,7 @@ export class View {
     const vh = ch / c.zoom;
     let cx = Math.max(WORLD.x0 + vw / 2, Math.min(WORLD.x1 - vw / 2, c.x));
     if (vw >= WORLD.x1 - WORLD.x0) cx = (WORLD.x0 + WORLD.x1) / 2;
-    // Held upright, the horizon goes up: the valley across the middle, the buttons in the earth under it.
-    const floor = opts.floor ? opts.floor : opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP - LIFT, vh * 0.375) : 76;
+    const floor = opts.floor ? opts.floor : opts.deep ? 100 : this.earthUnder(cw, ch, vh);
     const cy = Math.max(vh / 2 - floor, c.y) - (opts.lift || 0);
     const snap = (v) => Math.round(v * c.zoom) / c.zoom;
     this.camera.camera.orthoHeight = vh / 2;
@@ -1327,6 +1326,15 @@ export class View {
 
   setTint(r, g, b, a) {
     Object.assign(this.tint, { r, g, b, ta: a });
+  }
+  // How much earth is seen under the valley floor. Held upright, the horizon goes up: the valley
+  // across the middle, the buttons in the earth under it.
+  earthUnder(cw, ch, vh) { return ch > cw * 1.2 ? Math.min(100 + DEEP - LIFT, vh * 0.375) : 76; }
+  // How far down the screen a height will be once the camera has settled where it is going.
+  settled(y) {
+    const { cw, ch } = this.viewRect;
+    const vh = ch / this.cam.tzoom;
+    return (Math.max(vh / 2 - this.earthUnder(cw, ch, vh), this.cam.ty) + vh / 2 - y) * this.cam.tzoom;
   }
   toScreen(x, y) {
     const v = this.viewRect;
