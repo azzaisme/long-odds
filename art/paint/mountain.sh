@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The mountain's face: an eye in five states of interest, a mouth, and the marks that say somebody
+# The mountain's face: an eye in five states of interest and one of sleep, a mouth, and the marks that say somebody
 # wants the god: a villager's, the mountain's own, and the small blue sign of an omen that is waiting.
 set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
@@ -9,7 +9,7 @@ r = lava-2
 y = lava-3
 k = ink
 '
-new eye 17x10 5
+new eye 17x10 6
 grid eye 0 <<GRID
 $EYE
 .................
@@ -74,6 +74,32 @@ korryyyyyyyrrrrok
 ..kkkkkkkkkoorrok
 ...........kkkkk.
 .................
+GRID
+grid eye 5 <<GRID
+$EYE
+.................
+.................
+.................
+k...............k
+kk.............kk
+kkkk.........kkkk
+.kkkkkk...kkkkkk.
+...kkkkkkkkkkk...
+......kkkkk......
+.................
+GRID
+# What comes out of it when it sleeps.
+new zed 7x7
+grid zed <<GRID
+w = snow
+
+wwwwwww
+wwwwwww
+....ww.
+...ww..
+..ww...
+wwwwwww
+wwwwwww
 GRID
 
 MOUTH='o = lava-1

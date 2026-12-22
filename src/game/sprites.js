@@ -151,6 +151,7 @@ function tree(g, rnd, w, h, leaf, leafDark) {
   }
 }
 
+export const BED = { x: 81, y: -154 }; // left and bottom of the river bed's picture
 export const DEEP = 130; // how much further down than y = -100 the ground is painted
 function terrain(g, W, H, baseY) {
   // H rows; world y maps to row (H - 1) - (y - baseY).
@@ -891,6 +892,21 @@ export function buildSprites() {
     const rnd = makeRng(78);
     for (let i = 0; i < 150; i++) R(g, '#241f22', Math.floor(rnd() * W), 322 + Math.floor(rnd() * (DEEP - 8)), 2 + Math.floor(rnd() * 5), 1 + Math.floor(rnd() * 3));
     terrain(g, W, 320, -100);
+  });
+  // The bed of the river, laid over the foot of the water: the same earth, hollowed out.
+  make('riverbed', 200, 96, (g, W, H) => {
+    g.drawImage(canvases.terrain, BED.x - WORLD.x0, 220 - (BED.y + H), W, H, 0, 0, W, H);
+    const rnd = makeRng(31);
+    for (let x = 0; x < W; x++) {
+      const u = Math.min(1, Math.abs(x + BED.x - 181) / 88);
+      const top = Math.round(52 - 46 * u ** 4 + Math.sin(x / 7) * 1.5 + Math.sin(x / 3.1));
+      if (u >= 1) continue;
+      g.clearRect(x, 0, 1, top);
+      R(g, '#54463c', x, top, 1, 1);
+      R(g, '#3a302c', x, top + 1, 1, 2);
+      if (rnd() < 0.09) (R(g, '#6d6570', x - 1, top - 2, 4, 3), R(g, '#8f8790', x - 1, top - 2, 3, 1));
+      else if (rnd() < 0.07) R(g, '#4f6b45', x, top - 5 - Math.floor(rnd() * 4), 1, 9);
+    }
   });
   softTextures();
   return canvases;

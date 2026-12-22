@@ -10,7 +10,7 @@ import { IDEA, OMEN } from '../sim/decisions.js';
 import { makePace } from './scout.js';
 import { Director } from './director.js';
 import { Tape } from './tape.js';
-import { $, esc, n0, plural, belief } from './dom.js';
+import { $, esc, n0, plural, belief, small } from './dom.js';
 
 const SECONDS = B.playbackMs / 1000;
 const GOOD = new Set(['stage', 'idea', 'bridge', 'recovery', 'store', 'newcomers', 'omen', 'age-ends']);
@@ -47,6 +47,7 @@ export class Race {
     this.said = 0;
     this.sayT = 0;
     this.cool = {};
+    this.silent = this.g.tutorial || st.asleep; // the mountain has not woken yet, or is not going to
     this.peak = Math.max(6, st.households.length);
     this.rate = 0;
     $('captions').innerHTML = '';
@@ -81,7 +82,7 @@ export class Race {
   // The mountain keeps its remarks short and few.
   remark(key, force) {
     const m = this.g.mountain;
-    if (m.busy || (!force && (this.said >= 3 || this.sayT > 0))) return;
+    if (this.silent || m.busy || (!force && (this.said >= 3 || this.sayT > 0))) return;
     if (m.say(key, { mood: key === 'race-omen' || key === 'race-good' ? 'wide' : 'open', hold: 1.7 })) (this.said++, (this.sayT = 6));
   }
 
@@ -99,7 +100,7 @@ export class Race {
       if (e.p >= 3) j.turning.push(e);
       const m = this.moments.get(`${tick}|${e.type}`);
       const title = (m || e.type === 'collapse') && this.headline(e);
-      if (!title && (m || e.p >= { 1: 1, 10: 1, 100: 2, 1000: 3 }[j.years])) this.queue.push(e);
+      if (!title && (m || e.p >= { 1: 1, 10: 1, 100: 2, 1000: 3 }[j.years])) (e.shown = g.view.time), this.queue.push(e);
       if (m) this.tape.mark(st.tick, e.year, e.text, isGood(e));
       this.show(e, st, !!m);
       if (m) this.react(e, m);
@@ -109,7 +110,7 @@ export class Race {
   react(e, m) {
     if (e.type === 'collapse') return this.remark('race-end', true);
     if (e.type === 'omen') return this.remark(e.omen === 'quiet' ? 'race-quiet' : 'race-omen', true);
-    if (e.type === 'eruption') return e.long ? this.g.mountain.say(e.long === 1 ? 'long-first' : e.long === B.long.blasts ? 'long-last' : 'race-me', { hold: 1.6, mood: 'wide' }) : this.remark('race-me');
+    if (e.type === 'eruption') return e.long && !this.silent ? this.g.mountain.say(e.long === 1 ? 'long-first' : e.long === B.long.blasts ? 'long-last' : 'race-me', { hold: 1.6, mood: 'wide' }) : this.remark('race-me');
     if (e.type === 'flood') return this.remark('race-flood');
     if (m.w >= 5) this.remark(isGood(e) ? 'race-good' : 'race-bad');
   }
@@ -132,7 +133,7 @@ export class Race {
       case 'flood':
         if (e.level >= 2 && (big || ready('flood', 1.6))) (sound.flood(e.level), (view.shake = Math.max(view.shake, e.level === 3 ? 1.6 : 0.6)));
         return;
-      case 'collapse': return sound.collapse();
+      case 'collapse': return (sc.empty(), sound.collapse());
       case 'omen': return (sc.sign(e.omen), sound.omen());
       case 'fire': {
         const near = homes().filter((x) => Math.abs(x - this.g.view.cam.tx) < 320);
@@ -172,7 +173,10 @@ export class Race {
     void el.offsetWidth;
     el.classList.add('in');
     this.bigT = e.type === 'collapse' ? 3.4 : 2.4;
-    this.caption(e); // its own words go with it, whatever else was waiting
+    // Its own words go with it, whatever else was waiting.
+    this.queue = [];
+    if (e.type === 'collapse') $('captions').innerHTML = '';
+    else this.caption(e);
     return true;
   }
   caption(e) {
@@ -185,7 +189,9 @@ export class Race {
     const rank = (e) => (RANK[e.type] || 0) + e.p;
     if (this.queue.length > 2) this.queue = [...this.queue].sort((a, b) => rank(b) - rank(a) || b.year - a.year).slice(0, 2).sort((a, b) => a.year - b.year);
     this.capT -= dt;
-    if (this.capT > 0) return;
+    if (this.capT > 0 || this.bigT > 0) return;
+    // What happened a while ago is no longer worth saying.
+    this.queue = this.queue.filter((e) => this.g.view.time - e.shown < 2.2);
     const e = this.queue.shift();
     if (e) this.caption(e);
     else if ((this.capLife = (this.capLife || 0) - dt) <= 0) $('captions').innerHTML = '';
@@ -230,8 +236,9 @@ export class Race {
       stand.className = hold ? '' : ok ? 'ok' : 'no';
       stand.textContent = hold ? '' : ok ? 'as it stands, yes' : 'as it stands, no';
     }
-    if (st.collapse) this.phase(`Empty since year ${n0(st.collapse.year)}. ${decay(st)}`);
-    else this.phase(`${B.stages.names[st.civ.stage]} · ${plural(H, 'household')} · ${st.people.length} people · ${plural(builtPlots(st).length, 'field')}${j.years <= 10 ? ` · ${SEASONS[st.tick % 4]}` : ''}`);
+    if (hold) this.phase('Nearly there');
+    else if (st.collapse) this.phase(`Empty since year ${n0(st.collapse.year)}. ${decay(st)}`);
+    else this.phase(`${B.stages.names[st.civ.stage]} · ${plural(H, 'household')} · ${st.people.length} people${small() ? '' : ` · ${plural(builtPlots(st).length, 'field')}`}${j.years <= 10 ? ` · ${SEASONS[st.tick % 4]}` : ''}`);
     $('pb-hurry').hidden = !st.collapse || !!pb.rush || t > SECONDS - 3;
 
     // The tune.
@@ -244,7 +251,7 @@ export class Race {
 
     const opts = this.director.update(dt, t, st);
     this.weather(st, opts);
-    g.mountain.resting = this.director.shot ? 'open' : 'bored';
+    g.mountain.resting = st.asleep ? 'asleep' : this.silent ? 'shut' : this.director.shot ? 'open' : 'bored';
     view.watching = this.director.shot ? view.cam.tx : view.lampSpots.length ? view.lampSpots[Math.floor(view.lampSpots.length / 2)][0] : 560;
     return opts;
   }

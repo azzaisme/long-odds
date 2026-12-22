@@ -69,4 +69,4 @@ export const NAMES = [
   'Ama', 'Tobi', 'Ilse', 'Renn', 'Odo', 'Mera', 'Kesh', 'Juna', 'Bram', 'Sela', 'Dov', 'Yara',
   'Hale', 'Nico', 'Wren', 'Pell', 'Asha', 'Corin', 'Edda', 'Faro', 'Gwyn', 'Ivo', 'Lark', 'Moss',
 ];
-export const householdName = (id) => NAMES[id % NAMES.length] + (id >= NAMES.length ? ' ' + (1 + Math.floor(id / NAMES.length)) : '');
+export const householdName = (id) => NAMES[id % NAMES.length];

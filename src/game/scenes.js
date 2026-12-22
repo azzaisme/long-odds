@@ -36,6 +36,12 @@ export class Scenes {
     this.fires = [];
     this.want = { asks: [], runes: [] };
   }
+  // Everybody off the road: there is nobody left to come or go.
+  empty() {
+    for (const w of this.walkers) for (const p of w.parts) p.e.destroy();
+    this.walkers = [];
+    this.later = [];
+  }
   after(t, fn) { this.later.push({ t, fn }); }
 
   // `n` motes leave `from(i)` one behind the other and land at `to()`. However many there are, no

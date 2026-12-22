@@ -286,8 +286,8 @@ export const Visit = {
       if (!k.here) continue;
       const near = Math.abs(me.x - k.x) < 60;
       if (k.hot) {
-        // The mountain makes its private offer out loud, once, to whoever comes close.
-        if (near && !k.spoken && !this.mountain.busy) (k.spoken = true), this.mountain.say('', { text: k.ask.ask, mood: 'open' });
+        // The mountain has something to say, to whoever comes close. What it is stands on the card.
+        if (near && !k.spoken && !this.mountain.busy) (k.spoken = true), this.mountain.say('offer', { mood: 'open' });
         if (k.ask.done !== null && !near) k.here = false;
         continue;
       }
@@ -414,6 +414,7 @@ export const Visit = {
       return;
     }
     if (!god) return (el.hidden = true);
+    if (low() && !$('tip').hidden) return; // no room for both
     // Nobody talks over the mountain.
     this.murmurT = this.mountain.busy ? Math.max(2.5, this.murmurT || 0) : (this.murmurT === undefined ? 4 : this.murmurT) - dt;
     if (this.murmurT > 0) return;

@@ -1,6 +1,6 @@
 // PlayCanvas world view. Reads simulation state; never writes it.
 import * as pc from 'playcanvas';
-import { DEEP, SHIRTS } from './sprites.js';
+import { BED, DEEP, SHIRTS } from './sprites.js';
 import { Face } from './face.js';
 import { Scenes } from './scenes.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, groundHeight, waterEdge, waterLeft } from '../sim/world.js';
@@ -36,7 +36,7 @@ export class View {
       m.useLighting = false;
       m.useSkybox = false;
       // Distance haze at dusk falls on the world, not on light, sky or the god.
-      m.useFog = !/^(sky|sky_dusk|sun|fore|terrain|glow|beam|aura|white|ember|spark|rain|ashflake|smoke|puff\d|marker|marker_dim|seed|foam|ripple|moon|soft_.*|god_.*|eye\d|pupil|mouth.*|ask|ask_hot|rune|mote|soul|trail|flame\d|torch\d|grit)$/.test(name);
+      m.useFog = !/^(sky|sky_dusk|sun|fore|terrain|riverbed|glow|beam|aura|white|ember|spark|rain|ashflake|smoke|puff\d|marker|marker_dim|seed|foam|ripple|moon|soft_.*|god_.*|eye\d|pupil|mouth.*|zed|ask|ask_hot|rune|mote|soul|trail|flame\d|torch\d|grit)$/.test(name);
       m.diffuse = new pc.Color(0, 0, 0);
       m.emissive = new pc.Color(1, 1, 1);
       m.emissiveMap = tex;
@@ -144,7 +144,7 @@ export class View {
     this.dusk = 0;
     this.duskApplied = -1;
     this.duskT = [1, 1, 1];
-    this.hazeMats = Object.entries(this.mats).filter(([n, m]) => (m.useFog || n === 'terrain') && !n.startsWith('water')).map(([, m]) => m);
+    this.hazeMats = Object.entries(this.mats).filter(([n, m]) => (m.useFog || n === 'terrain' || n === 'riverbed') && !n.startsWith('water')).map(([, m]) => m);
     this.far = this.sprite('far', 0, 0, Z.far);
     this.mid = this.sprite('mid', 0, 0, Z.mid);
     this.volcano = this.sprite('volcano', 0, 0, Z.volcano);
@@ -283,6 +283,7 @@ export class View {
     this.deck = false;
 
     this.waterEnt = this.sprite('water0', 0, 0, Z.water);
+    this.sprite('riverbed', BED.x + 100, BED.y, Z.water + 0.1);
     // Flood water lies over the river and thickens as it rises; foam rides its crest and
     // wreckage drifts on it.
     // The overflow is the same water as the river: its own copies of the river's materials, so the
@@ -779,7 +780,7 @@ export class View {
     let cx = Math.max(WORLD.x0 + vw / 2, Math.min(WORLD.x1 - vw / 2, c.x));
     if (vw >= WORLD.x1 - WORLD.x0) cx = (WORLD.x0 + WORLD.x1) / 2;
     // Held upright, the horizon goes up: the valley across the middle, the buttons in the earth under it.
-    const floor = opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP, vh * 0.375) : 76;
+    const floor = opts.floor ? opts.floor : opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP, vh * 0.375) : 76;
     const cy = Math.max(vh / 2 - floor, c.y);
     const snap = (v) => Math.round(v * c.zoom) / c.zoom;
     this.camera.camera.orthoHeight = vh / 2;

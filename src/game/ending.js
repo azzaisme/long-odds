@@ -70,8 +70,8 @@ export class Ending {
     this.t += dt;
     view.updateActors(dt, this.g.sim, {});
     view.setMarkers(null, null);
-    if (this.asleep) mountain.resting = 'shut';
-    if (this.asleep && !this.rolling && this.t > 2.6) this.roll();
+    if (this.asleep) mountain.resting = 'asleep';
+    if (this.asleep && !this.rolling && this.t > 5) this.roll();
     if (!this.rolling) {
       view.cam.tx = view.crater[0];
       view.cam.ty = 84;

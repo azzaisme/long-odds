@@ -31,17 +31,18 @@ export class Title {
         <p class="keysonly"><kbd>A</kbd><kbd>D</kbd> walk · <kbd>E</kbd> act · <kbd>T</kbd> teach · <kbd>N</kbd> next thing waiting · <kbd>J</kbd> talk to the mountain · <kbd>H</kbd> all the controls</p>
         <p class="touchonly">Hold ◀ ▶, or the valley to either side of you, to walk. Everything else is a button.</p>
       </div>`;
-    g.view.cam.tzoom = g.view.baseZoom();
     g.view.face.lean = 1;
     this.sayT = 7;
   }
   update(dt) {
     const { view, mountain, book } = this.g;
-    view.cam.tx = 660 + Math.sin(view.time * 0.05) * 200;
-    view.cam.ty = 48;
-    // The mountain keeps to the right of the frame, clear of the words, and the sun goes down beside it.
+    // The mountain keeps clear of the words: to the right of them, or over them on a phone held upright.
     const { cw, ch, x0, x1 } = view.viewRect || { cw: 16, ch: 9, x0: 0, x1: 420 };
     const wide = cw > ch;
+    const zoom = wide ? view.baseZoom() : cw / 165;
+    view.cam.tzoom = zoom;
+    view.cam.tx = 660 + Math.sin(view.time * 0.05) * 200;
+    view.cam.ty = wide ? 48 : 119 + (0.15 * ch - ch / 2) / zoom;
     view.face.wantLean = 1;
     view.face.aside = wide ? (x1 - x0) * 0.26 : 0.01;
     view.watching = view.cam.x + (wide ? (x1 - x0) * -0.2 : 0);
@@ -51,7 +52,7 @@ export class Title {
       mountain.say(book.d.runs && !this.spoke ? 'title-again' : 'title', { mood: 'open' });
       this.spoke = true;
     }
-    return { dusk: 1, sunAt: wide ? 0.05 : 0.22 };
+    return { dusk: 1, sunAt: wide ? 0.05 : 0.22, floor: wide ? 0 : 200 };
   }
   key(k) {
     const g = this.g;
@@ -107,14 +108,28 @@ export class Title {
   begin(land) {
     const g = this.g;
     const raw = ($('seed') && $('seed').value.trim()) || new URLSearchParams(location.search).get('seed') || '';
-    g.enter({ seed: raw === '' ? (Math.random() * 2 ** 31) >>> 0 : seedOf(raw), land });
+    const seed = raw === '' ? (Math.random() * 2 ** 31) >>> 0 : seedOf(raw);
+    this.instead(() => g.enter({ seed, land }));
+  }
+  // One valley is kept at a time. Once it is old enough to miss, beginning another is asked about.
+  instead(go) {
+    const g = this.g;
+    const run = loadRun();
+    const year = run ? (run.pending ? run.pending.to : yearOf(run.sim)) : 0;
+    if (year < 10) return go();
+    this.go = go;
+    g.sound.click();
+    g.modal(`
+      <h2>And the other one?</h2>
+      <p>There are ${plural(run.sim.people.length, 'person').replace('persons', 'people')} in ${esc(LAND[run.land].name)}, in year ${n0(year)}. Only one valley is kept at a time, so if you begin another you will not see them again.</p>
+      <div class="row"><button data-pick class="on" data-act="continue">Go back to them</button><button data-pick data-act="instead">Begin another</button></div>`);
   }
   daily() {
     const g = this.g;
     const day = today();
     const h = hashSeed('daily', day);
     // The day decides the valley as well as its dice; one not yet opened can be played this way.
-    g.enter({ seed: h, land: LANDS[(h >>> 8) % LANDS.length].id, day });
+    this.instead(() => g.enter({ seed: h, land: LANDS[(h >>> 8) % LANDS.length].id, day }));
   }
 
   // ---- the book ---------------------------------------------------------------------------
@@ -135,7 +150,7 @@ export class Title {
       <h3>Valleys</h3>
       <ul class="best">${LANDS.map((l) => `<li><span>${b.lands.includes(l.id) ? esc(l.name) : 'Not yet'}</span><i></i><b>${b.best[l.id] ? plural(b.best[l.id], 'year') : b.lands.includes(l.id) ? 'never tried' : esc(l.open.toLowerCase())}</b></li>`).join('')}</ul>
       <h3>What has happened</h3>
-      <div class="deeds">${DEEDS.map((d) => { const have = b.deeds.includes(d.id); return `<div class="${have ? '' : 'shut'}"><b>${have ? esc(d.name) : '…'}</b><span>${have ? esc(d.line) : ''}</span></div>`; }).join('')}</div>
+      <div class="deeds">${DEEDS.map((d) => { const have = b.deeds.includes(d.id); return `<div class="${have ? '' : 'shut'}"><b>${have || d.id !== 'long' ? esc(d.name) : '…'}</b><span>${have ? esc(d.line) : ''}</span></div>`; }).join('')}</div>
       <h3>What they have thought you were</h3>
       <div class="statues">${STATUES.map(pic).join('')}</div>
       <div class="row"><button class="primary" data-act="shut">Back <kbd>Esc</kbd></button></div>`);

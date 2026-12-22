@@ -45,6 +45,10 @@ export function addPerson(st, hid, born, sex, lines, mother = null, father = nul
 // A founding or arriving family: a couple and their children, starting a new family line.
 export function addFamily(st, h, year, rand, B) {
   const line = st.lines.length;
+  // A line is known by its founder, so no two living lines may share a name.
+  const taken = new Set();
+  for (const p of st.people) for (const l of p.lines) taken.add(st.lines[l].name);
+  for (let i = 0; taken.has(h.name) && i < FIRST_NAMES.length; i++) h.name = FIRST_NAMES[(h.id * 7 + i) % FIRST_NAMES.length];
   st.lines.push({ id: line, name: h.name, year });
   h.line = line;
   const a = addPerson(st, h.id, year - 20 - Math.floor(rand() * 16), 'f', [line]);

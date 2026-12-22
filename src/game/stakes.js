@@ -19,6 +19,8 @@ export class Stakes {
     this.el = $('stakes');
     this.pick = 100;
     this.share = 0; // of their belief, last time
+    this.offers = {};
+    this.feels = new Map();
     this.el.innerHTML = `
       <div id="slabs"></div>
       <div id="wager" class="box">
@@ -81,6 +83,7 @@ export class Stakes {
     g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there.');
   }
   close() {
+    if (this.wait) this.telling(false);
     const f = this.g.view.face;
     f.wantLean = 0;
     clearTimeout(this.feelT);
@@ -88,8 +91,10 @@ export class Stakes {
   greet() {
     const m = this.g.mountain;
     if (this.g.sim.asleep) return;
-    if (this.long && m.say(this.g.sim.won >= B.bets.broke ? 'long-owed' : 'long-hold', { once: true, words: { won: n0(this.g.sim.won) }, mood: 'wide' })) {
+    // The last bet is put to him before he sees any stones.
+    if (this.long && m.say(this.g.sim.won >= B.bets.broke ? 'long-owed' : 'long-hold', { once: true, now: true, words: { won: n0(this.g.sim.won) }, mood: 'wide', after: () => this.telling(false) })) {
       this.greeted = true;
+      this.telling(true);
       this.choose('long', true);
       return;
     }
@@ -100,8 +105,15 @@ export class Stakes {
     m.say(all.every((o) => o.none) ? 'price-none' : this.offers[100].alive === 0 ? 'price-hopeless' : 'price', { mood: 'open', now: !m.now });
   }
 
+  telling(on) {
+    this.wait = on;
+    this.el.classList.toggle('wait', on);
+    if (!on && this.g.state === S.STAKES) this.g.sound.stone();
+  }
+
   key(k) {
     const st = this.g.sim;
+    if (this.wait && k !== 'Escape') return this.g.mountain.skip();
     if (k === 'Escape' || k === 'j') return this.g.act('close');
     if (k === 'Enter') return this.commit();
     if (k === 'ArrowLeft' || k === 'a') return this.step(-1);
@@ -122,7 +134,7 @@ export class Stakes {
     const eyes = tall ? 0.15 * ch : low ? 46 : 0.262 * ch;
     view.cam.tzoom = zoom;
     view.cam.ty = 119 + eyes / zoom - ch / zoom / 2;
-    mountain.resting = st.asleep ? 'shut' : 'open';
+    mountain.resting = st.asleep ? 'asleep' : 'open';
     view.watching = view.cam.x;
     view.updateActors(dt, st, {});
     view.updateChildren(dt, {});
@@ -204,8 +216,8 @@ export class Stakes {
       const slab = (y) => {
         const o = this.offers[y];
         const on = this.pick === y;
-        const top = y === 1 ? 'no bet' : !o ? '…' : o.none ? 'no bet' : `${o.pays}<small> to 1</small>`;
-        const claim = y === 1 ? 'A pause, not a wager' : !o ? 'It is thinking' : o.asleep ? 'It is asleep' : o.none ? 'Too likely to bet on' : esc(o.claim);
+        const top = st.asleep ? 'zzz' : y === 1 ? 'no bet' : !o ? '…' : o.none ? 'no bet' : `${o.pays}<small> to 1</small>`;
+        const claim = st.asleep ? '' : y === 1 ? 'A pause, not a wager' : !o ? 'It is thinking' : o.none ? 'Too likely to bet on' : esc(o.claim);
         const says = y === 1 || !o || o.none ? '' : `“${esc(o.says)}”`;
         return `<button class="slab ${on ? 'on' : ''} ${y === 1 ? 'thin' : ''}" data-act="slab" data-arg="${y}"><span class="sp">${span(y)}</span><b>${top}</b><span class="cl">${claim}</span>${says ? `<em>${says}</em>` : ''}</button>`;
       };
@@ -214,7 +226,7 @@ export class Stakes {
     }
     const o = this.bet;
     const to = `year ${n0(year + this.years)}`;
-    $('wg-claim').innerHTML = o ? `<small>In ${to}</small> ${esc(o.claim)}` : `<small>Until ${to}</small> ${this.pick === 1 || (this.offers[this.pick] && this.offers[this.pick].none) ? 'Nothing to bet on' : 'It is still thinking'}`;
+    $('wg-claim').innerHTML = o ? `<small>In ${to}</small> ${esc(o.claim)}` : `<small>Until ${to}</small> ${st.asleep ? 'Nobody to bet with' : this.pick === 1 || (this.offers[this.pick] && this.offers[this.pick].none) ? 'Nothing to bet on' : 'It is still thinking'}`;
     const again = $('wg-again');
     again.hidden = !o || o.id === 'long';
     if (o) again.innerHTML = o.more ? `Another <kbd>R</kbd> ${belief(partOf(st, B.belief.again))}` : 'No others';
@@ -229,7 +241,7 @@ export class Stakes {
       ? `<span>On it <b>${belief(this.stake)}</b></span><span>If it comes off <b>${this.stake ? belief(this.stake * o.pays) : 'nothing'}</b></span><span>Stays with them <b>${belief(left)}</b> <small>what keeps them brave</small></span>`
       : '<span>Nobody down there believes in you, so there is nothing to put on it.</span>';
     $('wg-sums').innerHTML = none;
-    $('wg-go').innerHTML = `${this.pick === 'long' ? 'Take the Long Bet' : this.stake ? `Bet ${n0(this.stake)} and step out` : this.pick === 1 ? 'Step out for a year' : 'Step out, no bet'} <kbd>Enter</kbd>`;
+    $('wg-go').innerHTML = `${this.pick === 'long' ? 'Take the Long Bet' : this.stake ? `Bet ${n0(this.stake)} and step out` : this.pick === 1 ? 'Step out for a year' : st.asleep ? 'Step out' : 'Step out, no bet'} <kbd>Enter</kbd>`;
     this.gauge();
   }
   gauge() {

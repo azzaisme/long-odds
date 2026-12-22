@@ -76,6 +76,8 @@ b.good { color: var(--good); } b.bad { color: var(--danger); }
 #tip { box-shadow: inset 0 0 0 1px #7cc4ff55, 0 6px 18px #0007; }
 #toast { max-width: 100%; text-align: center; background: #0d111ce0; border: 1px solid var(--gold); box-shadow: 0 6px 18px #0007; padding: 6px 14px; }
 #toast.bad { border-color: var(--danger); }
+/* With a panel open, what just happened is said under it. */
+body[data-state='planning'] #notes { top: auto; bottom: 4px; }
 .guide { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; }
 .guide > span:first-child { flex: 1; }
 .guide::before { content: '▸'; color: var(--gold); }
@@ -90,7 +92,7 @@ b.good { color: var(--good); } b.bad { color: var(--danger); }
 @keyframes bob { from { margin-top: -8px; } to { margin-top: 0; } }
 @keyframes nudge { from { opacity: 0.5; } to { opacity: 1; } }
 
-#context { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(760px, 94vw); padding: 10px 14px; touch-action: pan-y; overscroll-behavior: contain; }
+#context { position: absolute; left: 50%; bottom: 106px; transform: translateX(-50%); width: min(760px, 94vw); padding: 10px 14px; touch-action: pan-y; overscroll-behavior: contain; }
 body.tutorial #context { bottom: 62px; }
 body[data-state='ruins'] #context { bottom: 150px; }
 #context h3 { margin: 0 0 2px; font-size: 19px; color: var(--gold); font-weight: 400; }
@@ -121,7 +123,7 @@ body[data-state='ruins'] #context { bottom: 150px; }
 .plist span { display: block; font-size: 12px; }
 .plist .touch { display: flex; margin-top: 3px; }
 
-#strip { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(760px, 94vw); height: 28px; background: #0d111c99; border: 1px solid #ffffff1f; box-shadow: 0 4px 14px #0005; cursor: pointer; pointer-events: auto; touch-action: none; }
+#strip { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(760px, 94vw); height: 36px; background: #0d111cd0; border: 1px solid #ffffff2e; box-shadow: 0 4px 14px #0005; cursor: pointer; pointer-events: auto; touch-action: none; }
 #bar { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; gap: 8px; justify-content: center; align-items: center; }
 #bar button { padding: 8px 13px; font-size: 17px; background: #0d111cb3; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #bar button:hover { background: #242b40cc; }
@@ -177,6 +179,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #panel li.ev::before { content: attr(data-y); position: static; color: var(--gold); margin-right: 10px; font-size: 13px; }
 #panel .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
 #panel .row button { font-size: 15px; font-weight: 600; }
+#panel .row button[data-pick].on { box-shadow: inset 0 0 0 2px var(--gold); background: #f0c35a2b; }
 #panel .row:last-child { position: sticky; bottom: -18px; background: var(--solid); padding: 10px 0 12px; margin-bottom: -18px; border-top: 1px solid var(--line); }
 #panel .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0; }
 #panel .keys span:nth-child(odd) { white-space: nowrap; }
@@ -196,7 +199,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #panel table.people button { padding: 3px 8px; margin: 0 4px 3px 0; white-space: nowrap; }
 #panel .omen { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
 #panel .omen > div { flex: 1; }
-#panel .omen b { color: var(--gold); display: block; }
+#panel .omen > b, #panel .omen > div > b { color: var(--gold); display: block; }
 #panel .omen .note { display: block; margin-bottom: 3px; }
 #panel .omen button { flex-shrink: 0; min-width: 130px; }
 #panel .omen.on { box-shadow: inset 3px 0 0 var(--sky); padding-left: 10px; }
@@ -210,6 +213,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #panel .best li, #panel .news li { padding-left: 0; }
 #panel .best li::before { display: none; }
 #panel .best li { display: flex; align-items: baseline; gap: 8px; }
+#panel .best span { white-space: nowrap; }
 #panel .best i { flex: 1; border-bottom: 1px dotted #ffffff40; }
 #panel .best b { font-weight: 400; text-align: right; }
 .deeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
@@ -234,6 +238,9 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 /* ---- stakes: four stones and a wager ------------------------------------------------------ */
 #stakes { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 10px; padding: 0 12px 14px;
   background: linear-gradient(180deg, transparent 34%, #07050bb3 56%, #07050be6); }
+#stakes > * { transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.25s; }
+#stakes.wait { background: linear-gradient(180deg, transparent 50%, #07050b99); pointer-events: none; }
+#stakes.wait > * { transform: translateY(60px); opacity: 0; }
 #slabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(1040px, 100%); }
 #ui .slab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 142px; padding: 10px 12px 12px; font-family: var(--text); text-align: center; color: var(--ink); border: 1px solid #0a0709; border-radius: 2px;
   background: linear-gradient(180deg, #3b323bf5, #241d24f5 60%, #1b161bf5); box-shadow: inset 0 2px 0 #ffffff1f, inset 0 -5px 0 #0006, 0 7px 0 #0b080b, 0 14px 22px #0009; transition: transform 0.09s; }
@@ -295,7 +302,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #captions li.good { border-color: var(--good); }
 #captions li i { color: var(--gold); font-style: normal; margin-right: 9px; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-#pb-big { position: absolute; left: 0; right: 0; bottom: 84px; text-align: center; text-shadow: 0 4px 0 #000b, 0 0 26px #000d; }
+#pb-big { position: absolute; left: 0; right: 0; bottom: 112px; text-align: center; text-shadow: 0 4px 0 #000b, 0 0 26px #000d; }
 #pb-big b { display: block; font: 700 clamp(38px, 6.4vw, 76px)/1 var(--head); }
 #pb-big span { font-size: 16px; }
 #pb-big.in b { animation: slam 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
@@ -495,7 +502,7 @@ body.fingers #hint { bottom: 70px; }
   body.fingers #bar button { padding: 6px 9px; font-size: 14px; min-height: 46px; }
   body:not(.tutorial) #bar [data-act='people'], body:not(.tutorial) #bar [data-act='bridge'] { display: none; }
   #context, body.tutorial #context { bottom: calc(150px + env(safe-area-inset-bottom)); width: calc(100vw - 12px); padding: 7px 10px; max-height: 46vh; overflow: auto; }
-  body.tutorial #context { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  body.tutorial #context { bottom: calc(118px + env(safe-area-inset-bottom)); }
   body[data-state='ruins'] #context { bottom: calc(200px + env(safe-area-inset-bottom)); }
   #context h3 { font-size: 16px; }
   #context .guide { font-size: 12.5px; }
@@ -530,9 +537,14 @@ body.fingers #hint { bottom: 70px; }
   #pb-big { bottom: 25vh; }
   #pb-hurry { bottom: 5vh; }
   #captions li { font-size: 13.5px; }
-  #count { left: 6vw; right: 6vw; top: 12%; width: auto; }
-  #ct-n { font-size: 96px; min-height: 92px; }
-  #ct-bet { font-size: 15px; }
+  #count:not([hidden]) { left: 5vw; right: 5vw; top: 5%; width: auto; display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: start; }
+  #ct-year { grid-column: 1 / -1; }
+  #ct-n { grid-area: 2 / 1 / 4 / 2; font-size: 88px; min-height: 84px; }
+  #ct-n small { width: min-content; min-width: 104px; font-size: 15px; }
+  #ct-bet { grid-area: 2 / 2; font-size: 15px; margin-top: 4px; }
+  #ct-bet strong { font-size: 32px; border-width: 3px; }
+  #ct-bel { grid-area: 3 / 2; margin-top: 8px; font-size: 24px; }
+  #pb-stand { display: block; }
   /* Stones two by two, and the wager under them. */
   body[data-state='stakes'] #top { display: none; }
   body[data-state='stakes'] #notes { top: 6px; }
@@ -552,7 +564,7 @@ body.fingers #hint { bottom: 70px; }
   .put input { flex: 1 1 100%; }
   .sums { font-size: 12.5px; }
   #wager .row button { flex: 1; }
-  #menu { align-items: center; padding: 0 16px 8vh; text-align: center; background: linear-gradient(180deg, #07050b99, #07050b55 60%, transparent); }
+  #menu { align-items: center; justify-content: flex-start; padding: 31vh 16px 4vh; text-align: center; background: linear-gradient(180deg, #07050b99, #07050b55 60%, transparent); }
   #menu .tag { margin-left: 0; letter-spacing: 0.14em; }
   #menu nav { align-items: center; }
   #menu nav button { padding-top: 5px; padding-bottom: 5px; }

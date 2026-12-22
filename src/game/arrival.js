@@ -232,7 +232,8 @@ export class Arrival {
     const st = this.g.sim;
     const p = this.lastOf;
     if (!p) return '';
-    const knew = p.ideas.map((i) => IDEA[i].name.toLowerCase());
+    const all = p.ideas.map((i) => IDEA[i].name.toLowerCase());
+    const knew = all.length > 4 ? [...all.slice(0, 2), `${all.length - 2} other things`] : all;
     const list = knew.length > 1 ? `${knew.slice(0, -1).join(', ')} and ${knew[knew.length - 1]}` : knew[0];
     return `The last of them was ${p.name}, ${st.collapse.year - p.born}${list ? `, who knew ${list}` : ', who had been taught nothing in particular'}.`;
   }
@@ -291,7 +292,7 @@ export class Arrival {
       // Night runs on into morning, and stops there.
       if (!this.dusk && view.dayT > 0.1 && view.dayT < 0.2) this.dayRate = 0.5;
     }
-    mountain.resting = this.g.tutorial || this.g.sim.asleep ? 'shut' : 'bored';
+    mountain.resting = this.g.tutorial ? 'shut' : this.g.sim.asleep ? 'asleep' : 'bored';
     const me = this.g.me();
     view.watching = me ? me.x : view.cam.tx;
     // The figures are on the left, so the mountain stands to the right of them.

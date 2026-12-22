@@ -3,7 +3,38 @@
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, groundHeight } from '../sim/world.js';
 import { $ } from './dom.js';
 
-const EARTH = '#4a3f38', TURF = '#7d9a4e', RIVER = '#4c87a3', DIM = '#8f8798', HOME = '#e8c07a', FIELD = '#c9a44a', TREE = '#5b7a3c', STONE = '#a9a3a0', GOD = '#7cc4ff', GOLD = '#f0c35a', HOT = '#ef7a3c';
+const C = {
+  g: '#8fb457', e: '#4a3f38', r: '#4c87a3', // turf, earth, river
+  R: '#e0a54a', W: '#f3dcae', D: '#6b4a2f', L: '#ffe9a0', // roof, wall, door, a lit window
+  S: '#b9b3b0', s: '#8f8a90', // stone
+  T: '#5f8a3f', t: '#456a31', K: '#6b4a2f', // leaves, their shade, trunk
+  F: '#d9b24c', f: '#8a7433', // a field
+  x: '#7d7686', // what is left of something
+  B: '#7cc4ff', b: '#e9fbff', o: '#0d111c', // himself
+};
+// Small pictures, one letter to a dot. The second of each pair is for narrow screens.
+const PIC = {
+  home: [['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.WWWWW.', '.WLDWW.', '.WWDWW.'], ['..R..', '.RRR.', 'RRRRR', '.WDW.', '.WDW.']],
+  ruin: [['.......', '.......', '.x...x.', '.xx.xx.', '.xx.xx.'], ['.....', '.x...', '.xx.x']],
+  tree: [['...T...', '..TTT..', '..TTt..', '.TTTTt.', '.TTTtt.', 'TTTTTtt', '...K...', '...K...'], ['..T..', '.TTt.', '.TTt.', 'TTTtt', '..K..']],
+  sapling: [['..T..', '.TTt.', '..K..'], ['.T.', 'TTt']],
+  store: [['..RRRR..', '.RRRRRR.', 'RRRRRRRR', '.SSSSSS.', '.SSDDSS.', '.SSDDSS.', '.s....s.', '.s....s.'], ['.RRRR.', 'RRRRRR', '.SDDS.', '.s..s.']],
+  city: [['.S.......SS....', '.SS..SS..SS.SS.', 'SSS.SSSS.SS.SS.', 'SLS.SLSS.LS.SLS', 'SSS.SSLS.SS.SSS', 'SLSSSLSSSLSSSLS', 'SSSSSSSSSSSSSSS'], ['..S...SS.', 'S.SS.SSS.', 'SLSS.SLSS', 'SSSSSSSSS']],
+  stone: [['.S.', 'SSS', '.S.', '.S.', 'sss'], ['.S.', 'SS.', 'ss.']],
+  god: [['.ooooo.', '.obbbo.', '.oboBo.', 'ooBBBoo', 'oBBBBBo', 'oBBBBBo', 'oBBBBBo', 'ooBBBoo', '.oBBBo.', '.oooooo'], ['.ooo.', '.obo.', 'oBBBo', 'oBBBo', 'oBBBo', '.ooo.']],
+};
+const stamps = {};
+function stamp(id, small) {
+  const key = id + small;
+  if (stamps[key]) return stamps[key];
+  const rows = PIC[id][small];
+  const c = document.createElement('canvas');
+  c.width = Math.max(...rows.map((r) => r.length));
+  c.height = rows.length;
+  const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((k, x) => C[k] && ((g.fillStyle = C[k]), g.fillRect(x, y, 1, 1))));
+  return (stamps[key] = c);
+}
 
 export class Strip {
   constructor(game) {
@@ -41,66 +72,59 @@ export class Strip {
     const wants = g.wants();
     const blink = Math.floor(g.view.time * 2.4) % 2;
     const v = g.view.viewRect;
-    const key = [w, h, st.tick, st.actions.length, Math.round(me.x / 4), wants.map((a) => Math.round(a.x)).join(), blink, v && Math.round(v.x0 / 6)].join('|');
+    const key = [w, h, st.tick, st.actions.length, Math.round(me.x / 3), wants.map((a) => Math.round(a.x)).join(), blink, v && Math.round(v.x0 / 6)].join('|');
     if (key === this.key) return;
     this.key = key;
     this.w = w;
     if (this.c.width !== w * k || this.c.height !== h * k) (this.c.width = w * k), (this.c.height = h * k);
     const c = this.ctx;
+    const small = +(w < 560);
     c.setTransform(k, 0, 0, k, 0, 0);
+    c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, w, h);
-    const base = h - 5;
-    const y = (x) => Math.round(base - groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, x))) * 0.075);
-    const box = (color, x, top, bw, bh) => ((c.fillStyle = color), c.fillRect(Math.round(this.px(x) - bw / 2), Math.round(top), bw, bh));
+    const base = h - 6;
+    const y = (x) => Math.round(base - groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, x))) * (small ? 0.05 : 0.085));
+    const put = (id, x, lift = 0) => { const p = stamp(id, small); c.drawImage(p, Math.round(this.px(x) - p.width / 2), y(x) - p.height - lift); };
     // What he can see just now.
-    if (v) (c.fillStyle = '#ffffff12'), c.fillRect(this.px(v.x0), 0, (this.px(v.x1) - this.px(v.x0)), h);
+    if (v) (c.fillStyle = '#ffffff17'), c.fillRect(this.px(v.x0), 0, this.px(v.x1) - this.px(v.x0), h);
     for (let i = 0; i < w; i++) {
       const x = this.world(i);
-      if (x > WORLD.bridge.x0 + 14 && x < WORLD.bridge.x1 - 14) {
-        c.fillStyle = RIVER;
-        c.fillRect(i, base - 1, 1, h - base + 1);
-        continue;
-      }
-      c.fillStyle = EARTH;
-      c.fillRect(i, y(x), 1, h - y(x));
-      c.fillStyle = TURF;
-      c.fillRect(i, y(x), 1, 1);
+      const river = x > WORLD.bridge.x0 + 14 && x < WORLD.bridge.x1 - 14;
+      const top = river ? base + 1 : y(x);
+      c.fillStyle = river ? C.r : C.e;
+      c.fillRect(i, top, 1, h - top);
+      if (!river) (c.fillStyle = C.g), c.fillRect(i, top, 1, 1);
     }
     for (const f of FOREST_STANDS) {
       const s = st.forest.stands[f.id];
-      if (s.cleared) continue;
-      const t = 1 + Math.round(Math.min(1, s.wood / 10) * 6);
-      box(TREE, f.x - 8, y(f.x) - t, 2, t);
-      box(TREE, f.x + 8, y(f.x) - t + 1, 2, t - 1);
+      if (!s.cleared) put(s.wood > 3 ? 'tree' : 'sapling', f.x);
     }
+    const wide = Math.max(4, Math.round((this.px(40) - this.px(0))));
     for (const p of PLOT_SITES) {
       const s = st.plots[p.id].state;
-      if (s === 'fallow' || s === 'planted') box(FIELD, p.x, y(p.x) - 1, Math.max(3, Math.round(w / 70)), 2);
-      else if (s === 'damaged') box(DIM, p.x, y(p.x) - 1, 4, 1);
+      const x = Math.round(this.px(p.x) - wide / 2);
+      if (s === 'fallow' || s === 'planted') for (let i = 0; i < wide; i++) (c.fillStyle = i % 3 === 2 ? C.f : C.F), c.fillRect(x + i, y(p.x), 1, 2);
+      else if (s === 'damaged') (c.fillStyle = C.x), c.fillRect(x, y(p.x), wide, 1);
     }
+    if (st.bridge.built) (c.fillStyle = C.S), c.fillRect(this.px(WORLD.bridge.x0), base - 1, this.px(WORLD.bridge.x1) - this.px(WORLD.bridge.x0), 2);
+    if (st.civ.stage >= 3) put('city', 1240, 1);
     for (const s of HOUSE_SLOTS) {
       const t = st.houses[s.id].state;
-      if (t === 'home') box(HOME, s.x, y(s.x) - 5, 3, 4);
-      else if (t !== 'gone') box(DIM, s.x, y(s.x) - 3, 3, 2);
+      if (t !== 'gone') put(t === 'home' ? 'home' : 'ruin', s.x);
     }
-    box(STONE, WORLD.granaryX, y(WORLD.granaryX) - 7, 4, 6);
-    if (st.stores.ridge.built) box(STONE, WORLD.ridgeStoreX, y(WORLD.ridgeStoreX) - 6, 4, 5);
-    if (st.civ.stage >= 3) box(HOME, 1240, y(1240) - 9, Math.round(w / 9), 8);
-    if (g.view.shrine.enabled) box(STONE, 950, y(950) - 5, 2, 4);
-    if (st.bridge.built) (c.fillStyle = STONE), c.fillRect(this.px(WORLD.bridge.x0), base - 3, this.px(WORLD.bridge.x1) - this.px(WORLD.bridge.x0), 1);
+    put('store', WORLD.granaryX);
+    if (st.stores.ridge.built) put('store', WORLD.ridgeStoreX);
+    if (g.view.shrine.enabled) put('stone', 950);
+    put('god', me.x);
+    // Whoever, or whatever, is waiting.
     for (const a of wants) {
       const x = Math.round(this.px(a.x));
-      c.fillStyle = a.hot ? HOT : GOLD;
-      if (blink || a.quiet) (c.fillRect(x - 1, 1, 2, 5), c.fillRect(x - 1, 7, 2, 2));
-      else (c.fillRect(x - 1, 2, 2, 5), c.fillRect(x - 1, 8, 2, 2));
+      const d = blink && !a.quiet ? 1 : 0;
+      c.fillStyle = C.o;
+      c.fillRect(x - 3, d, 6, small ? 9 : 12);
+      c.fillStyle = a.hot ? '#ff8a4c' : '#ffd368';
+      c.fillRect(x - 1, d + 1, 2, small ? 4 : 6);
+      c.fillRect(x - 1, d + (small ? 6 : 8), 2, 2);
     }
-    // Himself.
-    const gx = Math.round(this.px(me.x));
-    const gy = y(me.x) - 5;
-    c.fillStyle = '#0d111c';
-    c.fillRect(gx - 3, gy - 4, 6, 8);
-    c.fillStyle = GOD;
-    c.fillRect(gx - 1, gy - 3, 2, 6);
-    c.fillRect(gx - 2, gy - 1, 4, 2);
   }
 }

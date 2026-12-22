@@ -171,7 +171,7 @@ export class Game {
       this.setUp(r);
       this.guide = null;
       if (r.pending) return this.depart(r.pending.years);
-      this.stakes.look(r.found, r.again);
+      this.stakes.look(r.found || r.sim, r.again);
       this.setState(S.VISIT);
       this.placeAskers();
     });
@@ -378,6 +378,7 @@ export class Game {
       case 'valleys': return this.title.valleys();
       case 'land': return s === S.TITLE ? this.title.begin(arg) : this.retry(arg);
       case 'daily': return this.title.daily();
+      case 'instead': return s === S.TITLE && this.title.go && this.title.go();
       case 'book': return this.title.book();
       case 'shut': return this.title.close();
       case 'tutorial': return s === S.TITLE && this.enter({ seed: TUTORIAL.seed, tutorial: true });
@@ -688,7 +689,7 @@ export class Game {
         this.updateAskers(dt);
         this.updateMurmur(dt, a && !this.picking ? a : null);
         this.strip.draw();
-        mountain.resting = this.tutorial || st.asleep ? 'shut' : 'bored';
+        mountain.resting = this.tutorial ? 'shut' : st.asleep ? 'asleep' : 'bored';
         if (this.after && (this.after.t -= dt) <= 0 && !mountain.busy) (this.after.fn(), (this.after = null));
         if (!this.tutorial && !st.asleep && !this.after && !mountain.busy && this.idles < 3 && mountain.quietT > LONG_IDLE * (1 + this.idles)) (this.idles++, mountain.say('idle', { mood: 'bored' }));
       } else {

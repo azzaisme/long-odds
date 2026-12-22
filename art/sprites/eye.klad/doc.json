@@ -6,7 +6,7 @@
   },
   "timeline": {
     "fps": 12,
-    "frames": 5
+    "frames": 6
   },
   "palette": [
     {
@@ -419,6 +419,10 @@
         {
           "id": "c10",
           "frame": 4
+        },
+        {
+          "id": "c11",
+          "frame": 5
         }
       ],
       "pixel": true,

@@ -55,6 +55,9 @@ export const LINES = {
   'did-face': ['They have seen you now. Give it a century.'],
   'did-crops': ['Two things in the ground. In case one of them has a bad day.'],
 
+  // The private offer.
+  offer: ['A word.', 'You. Come here a moment.', 'Between the two of us.'],
+
   // Its three prices.
   price: ['I price the valley as I find it. What you do after that is your business.', 'These are my numbers. I looked once. I do not look twice.', 'Pick one. I am not going anywhere.'],
   'price-hopeless': ['I looked at a good many futures. I did not see anybody in them. Pick one, it is nearly free money.', 'There is nobody down there in any future I can see. I will give you a silly number.'],

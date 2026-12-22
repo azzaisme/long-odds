@@ -18,6 +18,7 @@ export const Panels = {
   // Every panel opens the same way. Returns false if this is no time for one.
   panel(tab) {
     if (this.state !== S.VISIT && this.state !== S.PLANNING) return false;
+    if (this.state === S.VISIT) (this.toastT = 0), ($('toast').hidden = true);
     this.setState(S.PLANNING);
     this.tab = tab;
     return true;
@@ -34,7 +35,7 @@ export const Panels = {
     return `<div class="grid">
       ${cell('Settlement', esc(s.stageName))}${cell('People', s.people)}${cell('Households', s.households)}${cell('Know seed saving', s.knowers)}
       ${cell('Food in store', n0(s.food))}${cell('Seed: granary', n0(s.seedLow))}${cell('Seed: ridge', s.ridgeStore ? n0(s.seedRidge) : 'no store')}
-      ${cell('Timber', n0(s.wood))}${cell('Forest standing', `${Math.round(s.coverWest * 100)}% W · ${Math.round(s.coverEast * 100)}% E`)}${cell('Game', n0(s.game))}${cell('Floodplain fields', s.fieldsLow)}${cell('Ridge fields', s.fieldsRidge)}${s.damaged ? cell('Flood-damaged', s.damaged) : ''}
+      ${cell('Timber', n0(s.wood))}${cell('Forest west, east', `${Math.round(s.coverWest * 100)}, ${Math.round(s.coverEast * 100)}%`)}${cell('Game', n0(s.game))}${cell('Floodplain fields', s.fieldsLow)}${cell('Ridge fields', s.fieldsRidge)}${s.damaged ? cell('Flood-damaged', s.damaged) : ''}
     </div>
     <ul>${assessRisks(this.sim).map((r) => `<li class="${r.level}">${esc(r.text)}</li>`).join('')}</ul>`;
   },
@@ -74,7 +75,7 @@ export const Panels = {
       const d = this.personLine(p);
       const grown = d.age >= B.people.adultAge;
       const acts = [];
-      if (!d.sp) acts.push(`<button data-act="match" data-arg="${p.id}">${d.be ? 'Change match' : 'Find a match'}</button>`);
+      if (!d.sp && (d.be || this.matches(p).length)) acts.push(`<button data-act="match" data-arg="${p.id}">${d.be ? 'Change match' : 'Find a match'}</button>`);
       if (grown) acts.push(`<button data-act="calling" data-arg="${p.id}">${p.calling === 'teacher' ? 'Teacher ✓' : 'Make teacher'}</button>`);
       return `<tr><td><b>${esc(p.name)}</b><small>${d.age}, ${p.sex === 'f' ? 'woman' : 'man'}${grown ? '' : ' (child)'} · ${esc(this.lineNames(p.lines))}</small></td><td>${esc(d.ideas)}<small>${esc(d.status)}${p.calling ? ` · ${esc(p.calling)}` : ''}</small></td><td>${acts.join('')}</td></tr>`;
     });
@@ -87,12 +88,13 @@ export const Panels = {
       <table class="people">${rows.join('')}</table>
       <div class="row">${move}<button data-act="people">The whole village <kbd>P</kbd></button><button data-act="close">Done <kbd>Esc</kbd></button></div>`);
   },
+  matches(a) { return this.sim.people.filter((b) => canBetroth(a, b) && Math.abs(a.born - b.born) <= 15); },
   openMatch(pid) {
     const st = this.sim;
     const a = st.people.find((p) => p.id === pid);
     if (this.state !== S.PLANNING || !a) return;
     const year = Sim.yearOf(st);
-    const options = st.people.filter((b) => canBetroth(a, b) && Math.abs(a.born - b.born) <= 15).map((b) => ({ b, could: possibleIdeas(a, b), fresh: b.lines.filter((l) => !a.lines.includes(l)).length }));
+    const options = this.matches(a).map((b) => ({ b, could: possibleIdeas(a, b), fresh: b.lines.filter((l) => !a.lines.includes(l)).length }));
     options.sort((x, y) => y.could.length - x.could.length || y.fresh - x.fresh || Math.abs(a.born - x.b.born) - Math.abs(a.born - y.b.born));
     const rows = options.slice(0, 14).map(({ b, could }) => {
       const d = this.personLine(b);

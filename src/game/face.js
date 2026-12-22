@@ -3,8 +3,9 @@
 const EYES = 119; // height of the eyes above the valley floor
 const MOUTH = 99;
 const APART = 21;
-// How far open each mood is (0 shut, 1 a slit, 2 half, 3 open, 4 wide).
-const LIDS = { shut: 0, slit: 1, bored: 2, open: 3, wide: 4, pleased: 3 };
+// How far open each mood is (0 shut, 1 a slit, 2 half, 3 open, 4 wide). Shut is only a mountain;
+// asleep is somebody with their eyes closed.
+const LIDS = { shut: 0, asleep: 0, slit: 1, bored: 2, open: 3, wide: 4, pleased: 3 };
 
 export class Face {
   constructor(view, z) {
@@ -30,6 +31,7 @@ export class Face {
     this.wantLean = 0;
     this.aside = 0; // how far to the side of the middle it stands while it leans
     this.front = false; // its eyes show through the dark
+    this.snore = 1;
   }
   set(mood) {
     if (this.mood === mood) return;
@@ -48,10 +50,11 @@ export class Face {
     if ((this.blink -= dt) <= 0) (this.shutT = 0.13), (this.blink = 2.5 + Math.random() * 5);
     this.shutT -= dt;
     const want = this.shutT > 0 && LIDS[this.mood] > 1 ? 0.7 : LIDS[this.mood];
-    this.level += (want - this.level) * (1 - Math.exp(-dt * (want < this.level ? 22 : 9)));
+    const nod = this.mood === 'asleep';
+    this.level += (want - this.level) * (1 - Math.exp(-dt * (nod ? 1.1 : want < this.level ? 22 : 9)));
     const l = this.level;
-    const shown = l > 0.35;
-    const frame = l < 1.4 ? 0 : l < 2.4 ? 1 : this.mood === 'pleased' ? 4 : l < 3.5 ? 2 : 3;
+    const shown = l > 0.35 || nod;
+    const frame = nod && l < 0.7 ? 5 : l < 1.4 ? 0 : l < 2.4 ? 1 : this.mood === 'pleased' ? 4 : l < 3.5 ? 2 : 3;
     // It watches whatever matters, slowly.
     const aim = Math.max(-3, Math.min(3, (look - x) / 70));
     this.gaze += (aim - this.gaze) * (1 - Math.exp(-dt * 3));
@@ -62,7 +65,8 @@ export class Face {
     m.update();
     for (const eye of this.eyes) {
       const ex = Math.round(x + eye.side * APART);
-      eye.e.enabled = eye.glow.enabled = shown;
+      eye.e.enabled = shown;
+      eye.glow.enabled = shown && frame < 5;
       eye.pupil.enabled = shown && (frame === 1 || frame === 2 || frame === 3);
       if (!shown) continue;
       const s = 34 + l * 8;
@@ -77,7 +81,11 @@ export class Face {
         eye.pupil.setLocalPosition(ex + Math.round(this.gaze) - eye.side * 0.5, EYES + (frame === 1 ? -1.5 : frame === 3 ? 0 : -0.5), z + 0.15);
       }
     }
-    this.mouth.enabled = l > 1.6 || this.talk > 0.05;
+    if (nod && l < 0.7 && (this.snore -= dt) <= 0) {
+      this.snore = 2.8;
+      this.v.scenes.fly(1, () => [this.x + 30, EYES + 6], () => [this.x + 62, EYES + 58], { tex: 'zed', time: 4, lift: 0 });
+    }
+    this.mouth.enabled = l > 1.6 || nod || this.talk > 0.05;
     if (this.mouth.enabled) {
       this.v.setTex(this.mouth, this.talk > 0.6 ? 'mouth2' : this.talk > 0.15 ? 'mouth1' : this.mood === 'pleased' ? 'mouth_smile' : 'mouth0');
       this.mouth._z = z + 0.1;

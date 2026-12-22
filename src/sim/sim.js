@@ -320,7 +320,7 @@ function erupt(st, B, year, say, rand, kind) {
   for (const p of st.plots) if (p.state === 'planted' || p.state === 'fallow') Object.assign(p, { state: 'damaged', stage: null, since: year });
   if (kind === 'long') for (const s of [st.stores.low, st.stores.ridge]) (s.food *= 1 - B.long.stores), (s.seed *= 1 - B.long.stores);
   const what = kind === 'long' ? ['The top came off the mountain.', 'It went up again.', 'And again.', 'And once more, for the look of it.'][Math.min(3, st.long.struck)] : 'The mountain erupted.';
-  say(3, 'eruption', alive ? `${what} Fire and mud came down the valley: ${plural(lost.length, 'household')} lost, every field buried.` : `${what} It buried the empty valley in mud.`, { severe, n: lost.length, long: kind === 'long' });
+  say(3, 'eruption', alive ? `${what} Fire and mud came down the valley: ${plural(lost.length, 'household')} lost, every field buried.` : `${what} It buried the empty valley in mud.`, { severe, n: lost.length, long: kind === 'long' ? st.long.struck + 1 : 0 });
   endIfEmpty(st, year, say, `The eruption of year ${year} destroyed the settlement.`);
 }
 
@@ -1132,7 +1132,8 @@ export function demonstrate(st, vesselHid, witnessHids, by, practice = 'seed', B
   refreshHouseholds(st, year, B);
   const learned = st.households.filter((h) => houses.has(h.id)).map((h) => h.name);
   record(st, 'demonstrate', by, { practice, learned, people: pupils.length });
-  return { ok: true, text: `${plural(pupils.length, 'person')} of ${learned.join(', ')}'s ${learned.length > 1 ? 'houses' : 'house'} learned ${pr.name.toLowerCase()}.`.replace('persons', 'people'), learned };
+  const whose = learned.length > 1 ? `the houses of ${learned.slice(0, -1).join(', ')} and ${learned[learned.length - 1]}` : `${learned[0]}'s house`;
+  return { ok: true, text: `${pupils.length} ${pupils.length === 1 ? 'person' : 'people'} in ${whose} learned ${pr.name.toLowerCase()}.`, learned };
 }
 // Planning for people and houses.
 export function betroth(st, aId, bId, by) {

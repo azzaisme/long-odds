@@ -60,11 +60,10 @@ export class Director {
     }
     this.shots.forEach((s, i) => { const n = this.shots[i + 1]; if (n) s.to = Math.min(s.to, n.from); });
   }
-  // Crisp pixels when the camera rests: whole steps of the screen's own dots.
+  // Half steps, so that pixels stay even when the camera rests, and never so far off that a house is a dot.
   zoom(width, high = 620) {
     const { cw, ch } = this.v.viewRect || { cw: 1280, ch: 720 };
-    const dots = Math.min(2, window.devicePixelRatio || 1);
-    return Math.max(1, Math.round(Math.max(cw / width, ch / high) * dots) / dots);
+    return Math.max(1, Math.round(Math.max(cw / width, ch / high) * 2) / 2);
   }
   current(t) {
     let s = null;
@@ -108,7 +107,7 @@ export class Director {
       cam.tzoom = this.zoom(w);
       cam.tx = mid + Math.sin(t * 0.34 + this.phase) * swing;
       cam.ty = groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, cam.tx))) + 40;
-      o.camRate = 1.5;
+      o.camRate = t < 2.5 ? 3.5 : 1.5;
     }
     // The hour. A moment may ask for one; the sun hurries round to it and waits.
     const v = this.v;

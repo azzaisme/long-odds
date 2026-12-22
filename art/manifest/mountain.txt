@@ -4,6 +4,8 @@ eye 1 - eye1
 eye 2 - eye2
 eye 3 - eye3
 eye 4 - eye4
+eye 5 - eye5
+zed 0 - zed
 mouth 0 - mouth0
 mouth 1 - mouth1
 mouth 2 - mouth2
