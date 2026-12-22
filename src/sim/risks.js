@@ -1,8 +1,7 @@
-// Plain-language condition report, plus optional numerical odds from cloned simulations.
+// Plain-language condition report.
 import { BALANCE } from './balance.js';
-import { hashSeed } from './rng.js';
 import { BRIDGE, CROP } from './decisions.js';
-import { cloneSim, runYears, knowers, builtPlots, yearOf, isAlive, stageBlock, forestCover } from './sim.js';
+import { knowers, builtPlots, yearOf, isAlive, stageBlock, forestCover } from './sim.js';
 import { courage, threats, yearsOfFood as inStore } from './troubles.js';
 
 export function summary(st) {

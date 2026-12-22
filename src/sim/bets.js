@@ -65,13 +65,23 @@ export function standing(bet, o) {
 }
 
 // --- futures --------------------------------------------------------------------------------
-export function future(st, years, i, tag, B = BALANCE) {
+// A few years at a time, for a page that has no other thread to do it on.
+export function* glimpse(st, years, i, tag, B = BALANCE) {
   const c = cloneSim(st);
   c.rng.a = hashSeed(tag, st.seed, st.tick, years, i);
   c.bet = null;
   const watch = startWatch();
-  runYears(c, years, (ev) => note(watch, ev), B);
+  for (let y = 0; y < years; y += 5) {
+    runYears(c, Math.min(5, years - y), (ev) => note(watch, ev), B);
+    yield;
+  }
   return outcome(c, watch, B);
+}
+export function future(st, years, i, tag, B = BALANCE) {
+  const g = glimpse(st, years, i, tag, B);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
 }
 
 // --- pricing --------------------------------------------------------------------------------

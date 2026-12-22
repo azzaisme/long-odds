@@ -423,7 +423,54 @@ export async function loadSprites() {
     }),
   );
   forestDepth(out);
+  weathered(out);
   return out;
+}
+
+// Snow on whatever stands up in the valley, and the look of a field gone black.
+function weathered(out) {
+  const copy = (src, draw) => {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    draw(d.data, c.width, c.height);
+    g.putImageData(d, 0, 0);
+    return c;
+  };
+  const roofs = ['house_home', 'house_empty', 'house_ruin', 'granary', 'granary_ruin', 'store', 'store_ruin', 'hall', 'hall_ruin', 'tower', 'tower_ruin', 'city', 'city_ruin', 'hold', 'hold_ruin'];
+  const trees = FOREST_KINDS.flatMap((k) => [k, `${k}_far`, `${k}_near`]);
+  for (const n of [...roofs, ...trees]) {
+    if (!out[n]) continue;
+    const deep = roofs.includes(n) ? 2 : 3;
+    out[`${n}_snow`] = copy(out[n], (d, w, h) => {
+      for (let x = 0; x < w; x++) {
+        let left = 0;
+        let clear = 9; // rows of nothing since the last solid one: snow settles again under a gap
+        for (let y = 0; y < h; y++) {
+          const i = (y * w + x) * 4;
+          if (d[i + 3] < 128) {
+            clear++;
+            continue;
+          }
+          if (clear >= 4) left = deep;
+          clear = 0;
+          if (left <= 0) continue;
+          const last = left-- === 1;
+          (d[i] = last ? 206 : 240), (d[i + 1] = last ? 218 : 245), (d[i + 2] = last ? 236 : 252);
+        }
+      }
+    });
+  }
+  for (const e of ['low', 'ridge'])
+    out[`plot_${e}_black`] = copy(out[`plot_${e}_ripe`], (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        (d[i] = v * 0.34 + 8), (d[i + 1] = v * 0.28 + 6), (d[i + 2] = v * 0.3 + 12);
+      }
+    });
 }
 
 // The forest in depth: every tree also exists further off (smaller in the frame, paler, bluer)
@@ -507,6 +554,21 @@ export function buildSprites() {
     }
   });
   make('spark', 2, 2, (g) => R(g, '#bfeaff', 0, 0, 2, 2));
+  // Belief: what flies between the people, the god and the mountain. And what the dead leave as.
+  make('mote', 5, 5, (g) => (R(g, '#4f9de0', 1, 0, 3, 5), R(g, '#4f9de0', 0, 1, 5, 3), R(g, '#bfeaff', 1, 1, 3, 3), R(g, '#ffffff', 2, 2)));
+  make('soul', 3, 5, (g) => (R(g, '#e9eef8', 1, 0, 1, 5), R(g, '#e9eef8', 0, 1, 3, 2)));
+  make('trail', 2, 2, (g) => R(g, '#8fcdf6', 0, 0, 2, 2));
+  make('grit', 3, 1, (g) => R(g, '#d9b98a', 0, 0, 3, 1));
+  make('pupil', 1, 1, (g) => R(g, '#1c1b29', 0, 0));
+  make('snow_ground', WORLD.x1 - WORLD.x0, 320, (g, W, H) => {
+    for (let i = 0; i < W; i++) {
+      const y = groundHeight(WORLD.x0 + i);
+      if (y < 14) continue; // not on the river
+      const top = H - (Math.round(y) + 100);
+      R(g, '#f1f5fc', i, top - 1, 1, 2);
+      R(g, '#cfd9ea', i, top + 1, 1, 1 + ((i * 7) % 5 === 0 ? 1 : 0));
+    }
+  });
 
   for (const s of ['home', 'empty', 'ruin', 'rubble']) make(`house_${s}`, 26, 22, (g) => house(g, s, rnd));
   make('plot_low_forest', 46, 12, () => {});
@@ -743,6 +805,15 @@ export function buildSprites() {
   make('ember', 2, 2, (g) => R(g, '#ff9a3a', 0, 0, 2, 2));
   make('ashflake', 2, 2, (g) => R(g, '#6f6b6b', 0, 0, 2, 2));
   make('white', 2, 2, (g) => R(g, '#ffffff', 0, 0, 2, 2));
+  // Hearth smoke, in three sizes: it spreads and thins as it climbs.
+  for (const [i, n] of [3, 5, 7].entries())
+    make(`puff${i}`, n, n, (g) => {
+      const c = i === 0 ? 0 : i === 1 ? 1 : 2;
+      for (let y = 0; y < n; y++) {
+        const cut = Math.max(0, c - Math.min(y, n - 1 - y));
+        R(g, '#e8e6ee', cut, y, n - cut * 2, 1);
+      }
+    });
   make('smoke', 3, 3, (g) => {
     R(g, '#d8d2c6', 1, 0, 1, 3);
     R(g, '#d8d2c6', 0, 1, 3, 1);

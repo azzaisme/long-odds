@@ -1,6 +1,8 @@
 // PlayCanvas world view. Reads simulation state; never writes it.
 import * as pc from 'playcanvas';
 import { SHIRTS } from './sprites.js';
+import { Face } from './face.js';
+import { Scenes } from './scenes.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, groundHeight, waterEdge, waterLeft } from '../sim/world.js';
 import { yearOf } from '../sim/sim.js';
 import { customValue } from '../sim/decisions.js';
@@ -33,16 +35,16 @@ export class View {
       m.useLighting = false;
       m.useSkybox = false;
       // Distance haze at dusk falls on the world, not on light, sky or the god.
-      m.useFog = !/^(sky|sky_dusk|sun|fore|terrain|glow|beam|aura|white|ember|spark|rain|ashflake|smoke|marker|marker_dim|seed|foam|ripple|moon|soft_.*|god_.*)$/.test(name);
+      m.useFog = !/^(sky|sky_dusk|sun|fore|terrain|glow|beam|aura|white|ember|spark|rain|ashflake|smoke|puff\d|marker|marker_dim|seed|foam|ripple|moon|soft_.*|god_.*|eye\d|pupil|mouth.*|ask|ask_hot|rune|mote|soul|trail|flame\d|torch\d|grit)$/.test(name);
       m.diffuse = new pc.Color(0, 0, 0);
       m.emissive = new pc.Color(1, 1, 1);
       m.emissiveMap = tex;
       m.opacityMap = tex;
       m.opacityMapChannel = 'a';
       m.cull = pc.CULLFACE_NONE;
-      if (name === 'beam' || name === 'aura' || name === 'foam' || name === 'glow' || name === 'sky_dusk' || name === 'sun' || name === 'fore' || name.startsWith('water') || name === 'smoke' || name === 'floodline' || name === 'cloud' || name === 'ripple') {
+      if (name === 'beam' || name === 'aura' || name === 'foam' || name === 'glow' || name === 'sky_dusk' || name === 'sun' || name === 'fore' || name.startsWith('water') || name === 'smoke' || name.startsWith('puff') || name === 'floodline' || name === 'cloud' || name === 'ripple' || name === 'snow_ground' || name === 'trail' || name === 'soul') {
         m.blendType = pc.BLEND_NORMAL;
-        m.opacity = name === 'glow' || name === 'sky_dusk' || name === 'sun' || name === 'fore' ? 0 : name === 'beam' ? 0.85 : name === 'aura' ? 0.55 : name.startsWith('water') ? 0.72 : name === 'cloud' ? 0.8 : 0.6;
+        m.opacity = name === 'glow' || name === 'sky_dusk' || name === 'sun' || name === 'fore' || name === 'snow_ground' ? 0 : name.startsWith('puff') ? { 0: 0.55, 1: 0.38, 2: 0.22 }[name.slice(4)] : name === 'beam' ? 0.85 : name === 'aura' ? 0.55 : name.startsWith('water') ? 0.72 : name === 'cloud' ? 0.8 : 0.6;
         m.depthWrite = false;
       } else if (name.startsWith('soft_') || name === 'moon') {
         // Light and air: smooth, see-through, and (for light) added to what is behind it.
@@ -145,6 +147,15 @@ export class View {
     this.far = this.sprite('far', 0, 0, Z.far);
     this.mid = this.sprite('mid', 0, 0, Z.mid);
     this.volcano = this.sprite('volcano', 0, 0, Z.volcano);
+    this.face = new Face(this, Z.volcano);
+    this.scenes = new Scenes(this, Z);
+    this.watching = 560; // what the mountain is looking at
+    this.dark = 0; // how far the light has been taken down for the count
+    this.lampLimit = null; // while they are being counted: how many houses have lit a lamp
+    this.lampSpots = [];
+    this.wash = { r: 1, g: 1, b: 1, a: 0 }; // weather over a day that is also turning
+    this.snow = 0;
+    this.snowy = false;
     this.slideEnt = this.sprite('slide', 868, 16, Z.plot - 1);
     this.slideEnt.enabled = false;
     this.funnel = this.sprite('funnel', 0, 0, Z.fx - 1);
@@ -158,6 +169,8 @@ export class View {
       return c;
     });
     this.terrain = this.sprite('terrain', (WORLD.x0 + WORLD.x1) / 2, -100, Z.terrain);
+    this.snowEnt = this.sprite('snow_ground', (WORLD.x0 + WORLD.x1) / 2, -100, Z.terrain + 0.4);
+    this.snowEnt.enabled = false;
 
     // Standing trees: landmarks that stay put however the settlement changes.
     const trees = [[786, 'pine'], [812, 'tree2'], [846, 'pine'], [880, 'tree'], [905, 'pine'], [928, 'tree2'], [972, 'tree'], [1466 + WORLD.east, 'pine'], [1452 + WORLD.east, 'tree2'], [276, 'reeds'], [268, 'reeds'], [758, 'tree2']];
@@ -204,8 +217,8 @@ export class View {
     this.shrine = this.sprite('shrine', 950, groundHeight(950) - 1, Z.store);
     this.shrine.enabled = false;
     // Lamplight in the windows after dark, drawn over the night.
-    this.glows = HOUSE_SLOTS.map((h) => {
-      const e = this.sprite('glow', h.x + 5, groundHeight(h.x) + 5, Z.light);
+    this.glows = Array.from({ length: 64 }, () => {
+      const e = this.sprite('glow', 0, -500, Z.light);
       e.enabled = false;
       return e;
     });
@@ -330,10 +343,11 @@ export class View {
       const p = st.plots[v.site.id];
       const look = p.state === 'planted' ? p.stage || 'sprout' : p.state;
       const old = p.state === 'overgrown' && year - p.since > 25;
-      const key = look + (old ? (year - p.since > 90 ? 2 : 1) : 0);
+      const black = st.blight && p.state === 'planted' && p.crop === st.blight.crop;
+      const key = look + (old ? (year - p.since > 90 ? 2 : 1) : 0) + (black ? 'b' : '');
       if (key === v.key) continue;
       v.key = key;
-      this.setTex(v.e, `plot_${v.site.elev}_${look}`);
+      this.setTex(v.e, `plot_${v.site.elev}_${black ? 'black' : look}`);
       v.growth.enabled = old;
       if (old) {
         this.setTex(v.growth, year - p.since > 90 ? 'tree' : 'sapling');
@@ -342,14 +356,16 @@ export class View {
     }
     for (const v of this.houses) {
       const s = st.houses[v.slot.id];
-      if (s.state === v.key) continue;
-      v.key = s.state;
+      const key = s.state + (this.snowy ? '*' : '');
+      if (key === v.key) continue;
+      v.key = key;
+      v.home = s.state === 'home';
       v.e.enabled = s.state !== 'gone';
-      if (s.state !== 'gone') this.setTex(v.e, `house_${s.state}`);
+      if (s.state !== 'gone') this.setTex(v.e, this.under(`house_${s.state}`));
     }
     const longGone = st.collapse && year - st.collapse.year > 40;
-    this.setTex(this.granary, longGone ? 'granary_ruin' : 'granary');
-    this.setTex(this.store, st.stores.ridge.built ? (longGone ? 'store_ruin' : 'store') : 'store_site');
+    this.setTex(this.granary, this.under(longGone ? 'granary_ruin' : 'granary'));
+    this.setTex(this.store, this.under(st.stores.ridge.built ? (longGone ? 'store_ruin' : 'store') : 'store_site'));
     this.place(this.granary, WORLD.granaryX, groundHeight(WORLD.granaryX) - 1);
     for (const k of ['low', 'ridge']) {
       const held = k === 'ridge' && !st.stores.ridge.built ? 0 : st.stores[k].seed + st.stores[k].food;
@@ -358,20 +374,20 @@ export class View {
     // After a collapse the highest stage ever reached is what stands in ruins.
     const dead = st.households.length === 0;
     const stage = dead ? st.stats.peakStage : st.civ.stage;
-    const ckey = stage + (dead ? 'r' : '');
+    const ckey = stage + (dead ? 'r' : '') + (this.snowy ? '*' : '');
     if (ckey !== this.civicKey) {
       this.civicKey = ckey;
       for (const c of this.civic) {
         c.e.enabled = stage >= c.stage && stage <= c.upTo;
         if (c.e.enabled) {
-          this.setTex(c.e, c.name + (dead ? '_ruin' : ''));
+          this.setTex(c.e, this.under(c.name + (dead ? '_ruin' : '')));
           this.place(c.e, c.x, c.name === 'levee' ? 9 : groundHeight(c.x) - 2);
         }
       }
     }
     for (const v of this.stands) {
       const f = st.forest.stands[v.f.id];
-      const key = f.cleared ? 'x' : String(Math.round(f.wood * 5));
+      const key = f.cleared ? 'x' : Math.round(f.wood * 5) + (this.snowy ? '*' : '');
       if (key === v.key) continue;
       v.key = key;
       const full = Math.min(1, f.wood / 10);
@@ -391,7 +407,7 @@ export class View {
         const kind = p <= 0 ? 'stump' : p < 0.3 ? 'sapling' : p < 0.65 || e._small ? young : e._kind;
         const size = kind === 'stump' || kind === 'sapling' ? 1 : p < 0.65 ? (p < 0.45 ? 0.8 : 1) : p < 0.85 ? 0.8 : p < 1 ? 0.9 : 1;
         e._tex = null;
-        this.setTex(e, kind + e._suffix, e._flipped);
+        this.setTex(e, this.under(kind + e._suffix), e._flipped);
         e._sy = size * e._size;
         e.setLocalScale((e._flipped ? -1 : 1) * e._w * e._sy, 1, e._h * e._sy);
         this.place(e, e._x, groundHeight(e._x) - 1);
@@ -402,8 +418,14 @@ export class View {
     this.graves.forEach((e, i) => (e.enabled = i < nGraves));
     this.floodStone.enabled = !!st.river.lastFlood;
     this.shrine.enabled = year > 0;
-    if (year > 0) this.setTex(this.shrine, !nobody && st.year0.shortage <= 0.001 ? 'shrine' : 'shrine_bare');
-    this.homes = st.houses.map((h) => h.state === 'home');
+    if (year > 0) {
+      // Whatever they last thought he looked like, with or without something in the bowl.
+      this.setTex(this.shrine, (st.idol.shape === 'self' ? 'shrine' : `statue_${st.idol.shape}`) + (!nobody && st.year0.shortage <= 0.001 ? '' : '_bare'));
+      this.place(this.shrine, 950, groundHeight(950) - 1);
+    }
+    // One lamp to a household, wherever it lives, from the river up.
+    this.lampSpots = st.households.map((h) => (h.house >= 0 ? [HOUSE_SLOTS[h.house].x + 5, groundHeight(HOUSE_SLOTS[h.house].x) + 7] : this.window(st, h.id))).sort((a, b) => a[0] - b[0]);
+    this.glows.forEach((e, i) => this.lampSpots[i] && this.place(e, this.lampSpots[i][0], this.lampSpots[i][1] - e._h / 2));
     this.gameCount = { west: Math.round(st.forest.game.west / 8), east: Math.round(st.forest.game.east / 8) };
     const br = st.bridge;
     const bx = (WORLD.bridge.x0 + WORLD.bridge.x1) / 2;
@@ -428,6 +450,18 @@ export class View {
     this.slideEnt.enabled = !!sky.lastSlide && year - sky.lastSlide.year < 30;
     const line = st.river.floods.reduce((m, f) => Math.max(m, f.level), 0);
     this.floodLevel = line;
+  }
+
+  // The same thing with snow on it, if it is snowing and there is such a picture.
+  under(name) {
+    return this.snowy && this.mats[`${name}_snow`] ? `${name}_snow` : name;
+  }
+  // A window in the city blocks, or in the Hold, for a household with no house of its own.
+  window(st, id) {
+    const hold = st.civ.stage >= 4;
+    const x = 1236 + (((id * 61) % 100) / 100 - 0.5) * (hold ? 330 : 340);
+    const rise = hold ? 1 - Math.abs(x - 1236) / 230 : 0.5;
+    return [Math.round(x), Math.round(groundHeight(1236) + 10 + ((id * 7) % 5) * (hold ? 22 * rise : 11))];
   }
 
   // Keep one actor per household. Returns the actor map.
@@ -684,6 +718,10 @@ export class View {
       const f = { e, kind, x, y, vx: 0, vy: 0, life: 1, age: 0 };
       if (kind === 'snow') Object.assign(f, { vx: -6 + vrand() * 12, vy: -18 - vrand() * 14, life: 6, tex: 'white' });
       else if (kind === 'rain') Object.assign(f, { vx: -30, vy: -190, life: 1.6, tex: 'rain' });
+      else if (kind === 'trail') Object.assign(f, { vx: vrand() * 6 - 3, vy: vrand() * 6 - 6, life: 0.5 + vrand() * 0.3, tex: 'trail' });
+      else if (kind === 'cinder') Object.assign(f, { vx: vrand() * 20 - 6, vy: 20 + vrand() * 30, life: 0.9, tex: 'ember' });
+      else if (kind === 'gold') Object.assign(f, { x: x + vrand() * 20 - 10, vx: vrand() * 60 - 30, vy: 40 + vrand() * 50, life: 1.1, tex: 'seed', g: -80 });
+      else if (kind === 'grit') Object.assign(f, { vx: 90 + vrand() * 70, vy: vrand() * 10 - 5, life: 3.5, tex: 'grit' });
       else if (kind === 'firefly') Object.assign(f, { vx: vrand() * 10 - 5, vy: vrand() * 6 - 2, life: 2.4 + vrand() * 2, tex: 'ember' });
       else if (kind === 'splash') Object.assign(f, { vx: vrand() * 16 - 8, vy: 14 + vrand() * 14, life: 0.28, tex: 'white', g: -90 });
       else if (kind === 'ash') Object.assign(f, { vx: -10 + vrand() * 8, vy: -26 - vrand() * 16, life: 7, tex: 'ashflake' });
@@ -695,7 +733,7 @@ export class View {
         const v = 30 + vrand() * 90;
         Object.assign(f, { vx: Math.cos(a) * v, vy: Math.sin(a) * v + 30, life: 0.5 + vrand() * 0.6, tex: 'spark', g: -40 });
       } else if (kind === 'rise') Object.assign(f, { x: x + vrand() * 12 - 6, vx: 0, vy: 60 + vrand() * 120, life: 0.9, tex: 'spark' });
-      else if (kind === 'smoke') Object.assign(f, { vx: 3 + vrand() * 3, vy: 8 + vrand() * 4, life: 2.6, tex: 'smoke' });
+      else if (kind === 'smoke') Object.assign(f, { vx: 3 + vrand() * 3, vy: 8 + vrand() * 4, life: 3.2, tex: 'puff0', puff: 0 });
       else if (kind === 'dust') Object.assign(f, { x: x + vrand() * 30 - 15, vx: vrand() * 30 - 15, vy: 18 + vrand() * 25, life: 0.7, tex: 'smoke', g: -80 });
       else if (kind === 'mote') Object.assign(f, { vx: 4 + vrand() * 6, vy: vrand() * 4 - 1, life: 5 + vrand() * 4, tex: 'white' });
       else if (kind === 'seed') Object.assign(f, { x: x + vrand() * 16 - 8, vx: vrand() * 40 - 20, vy: 30 + vrand() * 30, life: 1.1, tex: 'seed', g: -90 });
@@ -706,6 +744,7 @@ export class View {
   updateFx(dt, view) {
     if (this.weather === 'snow') for (let i = 0; i < 2; i++) this.emit('snow', view.x0 + vrand() * (view.x1 - view.x0), view.y1 + 4);
     else if (this.weather === 'ash') for (let i = 0; i < 3; i++) this.emit('ash', view.x0 + vrand() * (view.x1 - view.x0 + 40), view.y1 + 4);
+    else if (this.weather === 'dust') for (let i = 0; i < 2; i++) this.emit('grit', view.x0 - 10 + vrand() * (view.x1 - view.x0) * 0.6, groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, (view.x0 + view.x1) / 2))) + vrand() * 90);
     else if (this.weather === 'rain') for (let i = 0; i < 3 * this.rainPower; i++) this.emit('rain', view.x0 + vrand() * (view.x1 - view.x0 + 60), view.y1 + 4);
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
@@ -713,6 +752,8 @@ export class View {
       if (f.g) f.vy += f.g * dt;
       f.x += f.vx * dt;
       f.y += f.vy * dt;
+      // Smoke spreads and thins as it climbs.
+      if (f.puff !== undefined && f.age > (f.life * (f.puff + 1)) / 3 && f.puff < 2) this.setTex(f.e, `puff${++f.puff}`);
       const ground = groundHeight(Math.max(WORLD.x0, Math.min(WORLD.x1 - 1, f.x)));
       if (f.age > f.life || ((f.kind === 'snow' || f.kind === 'rain' || f.kind === 'ash') && f.y < Math.max(ground, this.water.level))) {
         f.e.enabled = false;
@@ -736,7 +777,7 @@ export class View {
     const vh = ch / c.zoom;
     let cx = Math.max(WORLD.x0 + vw / 2, Math.min(WORLD.x1 - vw / 2, c.x));
     if (vw >= WORLD.x1 - WORLD.x0) cx = (WORLD.x0 + WORLD.x1) / 2;
-    const cy = Math.max(-64 + vh / 2, c.y);
+    const cy = Math.max((opts.deep ? -100 : -64) + vh / 2, c.y);
     const snap = (v) => Math.round(v * c.zoom) / c.zoom;
     this.camera.camera.orthoHeight = vh / 2;
     if (this.shake > 0) this.shake -= dt;
@@ -750,7 +791,7 @@ export class View {
     this.sky.setLocalPosition(cx, cy, Z.sky);
     // Sunset. `opts.dusk` forces it (title, ruins); otherwise the day's own dusk drives it.
     const wantDusk = opts.dusk !== undefined ? opts.dusk : opts.ambient ? this.duskOfDay || 0 : 0;
-    this.dusk += (wantDusk - this.dusk) * (1 - Math.exp(-dt * (opts.camSnap ? 50 : 1.6)));
+    this.dusk += (wantDusk - this.dusk) * (1 - Math.exp(-dt * (opts.camSnap ? 50 : opts.dayRate > 4 ? 6 : 1.6)));
     const d = this.dusk < 0.004 ? 0 : this.dusk;
     if (Math.abs(d - this.duskApplied) > 0.008 || (d === 0) !== (this.duskApplied === 0)) {
       this.duskApplied = d;
@@ -789,9 +830,10 @@ export class View {
     }
     this.far.setLocalPosition(snap(800 + (cx - 800) * 0.82), 96, Z.far);
     this.mid.setLocalPosition(snap(800 + (cx - 800) * 0.6), 52, Z.mid);
-    const vx = snap(700 + (cx - 800) * 0.88);
+    const vx = snap(this.face.stand(dt, 700 + (cx - 800) * 0.88, cx));
     this.volcano.setLocalPosition(vx, 95, Z.volcano);
     this.crater = [vx, 178];
+    this.face.update(dt, vx, this.watching, this.night);
     this.plumeT = (this.plumeT || 0) - dt;
     if (this.volcanoSmoke && this.plumeT <= 0) {
       this.plumeT = this.volcanoSmoke > 1 ? 0.08 : 0.3;
@@ -930,7 +972,8 @@ export class View {
     t.a += (t.ta - t.a) * (1 - Math.exp(-dt * 2));
     if (this.pulse > 0) this.pulse = Math.max(0, this.pulse - dt * 0.9);
     const pz = this.pulse;
-    if (pz > t.a) (this.tintMat.emissive.set(0.6, 0.85, 1), (this.tintMat.opacity = pz));
+    if (this.dark > 0.01 && this.dark * 0.8 > Math.max(t.a, pz)) (this.tintMat.emissive.set(0.02, 0.03, 0.09), (this.tintMat.opacity = this.dark * 0.8));
+    else if (pz > t.a) (this.tintMat.emissive.set(0.6, 0.85, 1), (this.tintMat.opacity = pz));
     else (this.tintMat.emissive.set(t.r, t.g, t.b), (this.tintMat.opacity = t.a));
     this.beam.enabled = this.flashT > 0;
     if (this.flashT > 0) {
@@ -948,7 +991,7 @@ export class View {
 
     // The day turns while the god is in the valley: dusk, night with lamps and stars, dawn.
     if (opts.ambient) {
-      this.dayT = (this.dayT + dt / 170) % 1;
+      this.dayT = (this.dayT + (dt / 170) * (opts.dayRate === undefined ? 1 : opts.dayRate)) % 1;
       const t = this.dayT;
       const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
       const dusk = ramp(0.38, 0.47) * (1 - ramp(0.6, 0.68));
@@ -959,12 +1002,15 @@ export class View {
       this.night = night;
       const a = Math.max(night * 0.5, dawn * 0.16);
       const mix = night > 0.05 ? [0.06 + 0.5 * (1 - night), 0.09 + 0.3 * (1 - night), 0.24] : [1, 0.6, 0.6];
-      this.setTint(mix[0], mix[1], mix[2], a);
+      const w = this.wash;
+      if (w.a > a) this.setTint(w.r, w.g, w.b, w.a);
+      else this.setTint(mix[0], mix[1], mix[2], a);
     } else this.night = 0;
-    const lamp = Math.max(this.night, this.dusk * 0.95); // lamps are lit at sunset too
+    const lamp = Math.max(this.night, this.dusk * 0.95, this.dark); // lamps are lit at sunset too
     this.mats.glow.opacity = 0.85 * lamp;
     this.mats.glow.update();
-    this.glows.forEach((e, i) => (e.enabled = lamp > 0.05 && !!(this.homes && this.homes[i])));
+    const lit = Math.min(this.lampSpots.length, this.lampLimit === null ? 64 : this.lampLimit);
+    this.glows.forEach((e, i) => (e.enabled = lamp > 0.05 && i < lit));
     for (const sStar of this.stars) {
       sStar.e.enabled = this.night > 0.35;
       if (this.night > 0.35) sStar.e.setLocalPosition(Math.round(this.viewRect.x0 + sStar.u * vw), Math.round(this.viewRect.y1 - sStar.v * vh), -58);
@@ -1031,7 +1077,7 @@ export class View {
     // Hearth smoke from occupied houses.
     if (st && !opts.noSmoke)
       for (const v of this.houses) {
-        if (v.key !== 'home') continue;
+        if (!v.home) continue;
         v.smoke -= dt;
         if (v.smoke <= 0) {
           v.smoke = 1.2 + vrand() * 2;
@@ -1039,6 +1085,14 @@ export class View {
         }
       }
     this.atmosphere(dt, opts, cx, cy, vw, vh);
+    // Snow lies while it is winter and somebody is watching closely, and through an age of cold.
+    this.snow += ((opts.snow || 0) - this.snow) * (1 - Math.exp(-dt * 2.4));
+    if (this.snow < 0.01) this.snow = 0;
+    const white = this.snow > 0.4;
+    if (white !== this.snowy) (this.snowy = white), st && this.sync(st);
+    this.snowEnt.enabled = this.snow > 0;
+    if (this.snow > 0) (this.mats.snow_ground.opacity = this.snow), this.mats.snow_ground.emissive.set(this.duskT[0], this.duskT[1], this.duskT[2]), this.mats.snow_ground.update();
+    this.scenes.update(dt);
     this.updateFx(dt, this.viewRect);
   }
 
@@ -1254,6 +1308,7 @@ export class View {
   erupt(big) {
     this.shake = big ? 2.2 : 1.2;
     const [x, y] = this.crater;
+    this.face.talk = 1;
     this.emit('lava', x, y, big ? 60 : 30);
     this.emit('plume', x, y + 4, 20);
   }

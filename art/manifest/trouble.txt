@@ -1,0 +1,10 @@
+# bundle  frame  variant  sprite-name-in-the-game
+villager 0 raider raider_idle
+villager 1 raider raider_walk1
+villager 2 raider raider_walk2
+torch 0 - torch0
+torch 1 - torch1
+flame 0 - flame0
+flame 1 - flame1
+flame 2 - flame2
+cart 0 - cart

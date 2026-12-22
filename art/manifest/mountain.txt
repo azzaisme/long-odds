@@ -1,0 +1,13 @@
+# bundle  frame  variant  sprite-name-in-the-game
+eye 0 - eye0
+eye 1 - eye1
+eye 2 - eye2
+eye 3 - eye3
+eye 4 - eye4
+mouth 0 - mouth0
+mouth 1 - mouth1
+mouth 2 - mouth2
+mouth 3 - mouth_smile
+ask 0 - ask
+ask_hot 0 - ask_hot
+rune 0 - rune
