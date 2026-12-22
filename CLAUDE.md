@@ -10,7 +10,7 @@
 
 ## Checks before pushing
 
-- `npm test` (about 70 s) and `npm run build` must pass.
+- `npm test` (about 20 s; the files run side by side) and `npm run build` must pass.
 - `npm run sim -- 100` reports balance across seeds; rerun it after changing `src/sim/balance.js`
   or anything in `src/sim/`.
 

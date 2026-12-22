@@ -106,16 +106,17 @@ export const customValue = (st, id) => CUSTOM[id].options[st.customs[id]].v;
 export const holds = (h, id) => !!h.ideas[id];
 export const holders = (st, id) => st.households.reduce((n, h) => n + (h.ideas[id] ? 1 : 0), 0);
 export const share = (st, id) => (st.households.length ? holders(st, id) / st.households.length : 0);
-// Total effect of every idea that touches `key`, capped at `cap`.
+// Total effect of every idea that touches `key`, capped at `cap`. A household's `mask` has one bit
+// for each idea it holds.
+const TOUCHING = {};
+for (const idea of IDEAS) for (const key in idea.fx) (TOUCHING[key] ||= []).push([idea.bit, idea.fx[key]]);
 export function mod(st, key, cap = 0.95) {
   const H = st.households.length;
   if (!H) return 0;
   let v = 0;
-  for (const idea of IDEAS) {
-    const f = idea.fx[key];
-    if (!f) continue;
+  for (const [bit, f] of TOUCHING[key] || []) {
     let n = 0;
-    for (const h of st.households) if (h.ideas[idea.id]) n++;
+    for (const h of st.households) if (h.mask & bit) n++;
     v += (f * n) / H;
   }
   return Math.min(cap, v);

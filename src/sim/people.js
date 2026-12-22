@@ -12,6 +12,12 @@ export function give(p, id, from) {
   p.mask |= IDEA[id].bit;
   return true;
 }
+// How many ideas a mask holds.
+export function bits(m) {
+  let n = 0;
+  for (; m; m &= m - 1) n++;
+  return n;
+}
 function giveAll(p, src, wantMask, chance, rand) {
   for (const id in src) if (wantMask & IDEA[id].bit && (chance >= 1 || rand() < chance)) give(p, id, src[id]);
 }
@@ -53,38 +59,41 @@ export function addFamily(st, h, year, rand, B) {
 
 // Rebuild each household's summary from its people. Call after anything changes who knows what.
 export function refreshHouseholds(st, year, B) {
-  const by = new Map(st.households.map((h) => [h.id, h]));
-  for (const h of st.households) {
-    h.adults = 0;
-    h.size = 0;
-    h.newMask = 0;
-    h.lineMask = 0;
+  const grown = B.people.adultAge;
+  const H = st.households;
+  const at = new Map();
+  const mask = new Int32Array(H.length);
+  const line = new Int32Array(H.length);
+  for (let i = 0; i < H.length; i++) {
+    at.set(H[i].id, i);
+    H[i].adults = 0;
+    H[i].size = 0;
   }
   for (const p of st.people) {
-    const h = by.get(p.hid);
-    if (!h) continue;
+    const i = at.get(p.hid);
+    if (i === undefined) continue;
+    const h = H[i];
     h.size++;
-    if (year - p.born < B.people.adultAge) continue;
+    if (year - p.born < grown) continue;
     h.adults++;
-    h.newMask |= p.mask;
-    for (const l of p.lines) h.lineMask |= 1 << (l % 30);
+    mask[i] |= p.mask;
+    for (const l of p.lines) line[i] |= 1 << (l % 30);
   }
-  for (const h of st.households) {
+  for (let i = 0; i < H.length; i++) {
+    const h = H[i];
     // Rebuild the detailed summary only when what the house knows, or who it descends from, changed.
-    if (h.newMask !== h.mask || h.lineMask !== h.lineSeen || (h.ideas.seed && !h.lineage)) {
+    if (mask[i] !== h.mask || line[i] !== h.lineSeen || (h.ideas.seed && !h.lineage)) {
       h.ideas = {};
       h.lines = [];
       for (const p of st.people) {
-        if (p.hid !== h.id || year - p.born < B.people.adultAge) continue;
+        if (p.hid !== h.id || year - p.born < grown) continue;
         for (const id in p.ideas) if (!h.ideas[id]) h.ideas[id] = p.ideas[id];
         for (const l of p.lines) if (!h.lines.includes(l)) h.lines.push(l);
       }
       h.lines.sort((a, b) => a - b);
-      h.mask = h.newMask;
-      h.lineSeen = h.lineMask;
+      h.mask = mask[i];
+      h.lineSeen = line[i];
     }
-    delete h.newMask;
-    delete h.lineMask;
     h.knows = !!h.ideas.seed;
     h.lineage = h.ideas.seed || null;
   }
@@ -127,8 +136,9 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     if (st.stats.firstDeath === null) st.stats.firstDeath = year;
     // What dies with them: an idea nobody else alive holds.
     const lost = {};
-    for (const p of st.people) if (dead.has(p.id)) for (const id in p.ideas) lost[id] = p;
-    for (const p of st.people) if (!dead.has(p.id)) for (const id in p.ideas) delete lost[id];
+    let kept = 0;
+    for (const p of st.people) if (!dead.has(p.id)) kept |= p.mask;
+    for (const p of st.people) if (p.mask & ~kept && dead.has(p.id)) for (const id in p.ideas) if (!(kept & IDEA[id].bit)) lost[id] = p;
     st.people = st.people.filter((p) => !dead.has(p.id));
     for (const p of st.people) {
       if (dead.has(p.spouse)) p.spouse = null;
@@ -165,8 +175,8 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     const sp = p.spouse !== null ? byId.get(p.spouse) : null;
     if (sp && sp.mask & ~p.mask) giveAll(p, sp.ideas, sp.mask & ~p.mask, P.spouseShare, rand);
     if (p.mask && adults.length > 1) {
-      const keys = Object.keys(p.ideas);
-      if (rand() < P.neighbourTeach * (p.calling === 'teacher' ? P.teacherBoost : 1) * keys.length) {
+      if (rand() < P.neighbourTeach * (p.calling === 'teacher' ? P.teacherBoost : 1) * bits(p.mask)) {
+        const keys = Object.keys(p.ideas);
         const id = keys[Math.floor(rand() * keys.length)];
         give(adults[Math.floor(rand() * adults.length)], id, p.ideas[id]);
       }
@@ -217,24 +227,27 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
   if (weddings) st.stats.weddings += weddings;
 
   // Births.
-  const sizes = new Map();
-  const kids = new Map();
-  for (const p of st.people) {
-    sizes.set(p.hid, (sizes.get(p.hid) || 0) + 1);
-    if (p.mother !== null && year - p.born < P.adultAge) kids.set(p.mother, (kids.get(p.mother) || 0) + 1);
-  }
+  const sizeOf = (hid) => {
+    let n = 0;
+    for (const p of st.people) if (p.hid === hid) n++;
+    return n;
+  };
+  const kidsOf = (id) => {
+    let n = 0;
+    for (const p of st.people) if (p.mother === id && year - p.born < P.adultAge) n++;
+    return n;
+  };
   const fed = shortage > 0.001 ? 0.25 : 1;
   for (const m of [...st.people]) {
     if (m.sex !== 'f' || m.spouse === null) continue;
     const age = year - m.born;
     if (age < P.adultAge || age > P.birthTo) continue;
     if (rand() >= P.birthChance * fed) continue;
-    if ((kids.get(m.id) || 0) >= P.maxChildren || (sizes.get(m.hid) || 0) >= P.crowded) continue;
+    if (kidsOf(m.id) >= P.maxChildren || sizeOf(m.hid) >= P.crowded) continue;
     const f = byId.get(m.spouse);
     if (!f || f.hid !== m.hid) continue;
     const lines = [...new Set([...m.lines, ...f.lines])];
     addPerson(st, m.hid, year, rand() < 0.5 ? 'f' : 'm', lines, m.id, f.id);
-    sizes.set(m.hid, (sizes.get(m.hid) || 0) + 1);
     st.stats.births++;
   }
 }
