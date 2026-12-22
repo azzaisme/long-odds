@@ -1,7 +1,9 @@
 // What villagers say when the god is near. Every line is chosen from what is actually true in
 // the simulation at that moment, so listening to them is a way of reading the valley.
 import { BALANCE as B } from '../sim/balance.js';
-import { IDEA } from '../sim/decisions.js';
+import { CROP, IDEA } from '../sim/decisions.js';
+import { courage, threats } from '../sim/troubles.js';
+import { idolName } from '../sim/visit.js';
 import { yearOf, knowers, builtPlots, forestCover } from '../sim/sim.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -23,6 +25,17 @@ export function murmur(st, h, visit) {
   if (year > 0 && st.year0.shortage <= 0.001) say(1, 'We leave grain at the shrine for you.');
   else if (year > 0) say(1, 'There was nothing to leave at the shrine this year. Forgive us.');
 
+  // What they carved, what they heard, and how they are taking it.
+  if (st.idol.shape !== 'self') say(3, `You do not look much like ${idolName(st.idol)}.`, 'You are shorter than the statue.', st.idol.words ? `It is written down: "${st.idol.words}"` : 'We made a statue. Do not be angry.');
+  if (st.omenUses.winter) say(1, 'My grandmother ate from that pot all winter. She counted.');
+  if (st.omenUses.river) say(1, 'The river stopped once. It stood there like a cow.');
+  if (st.omenUses.road) say(1, 'My people came over the hill because a blue light pointed. That was you?');
+  if (st.omenUses.quiet) say(2, 'The mountain was going to. Then it did not.');
+  if (st.prophet && year < st.prophet.until) say(2, `${st.prophet.name} says you like onions.`, `${st.prophet.name} says you said to say that.`);
+  if (visit > 1) say(1, 'The mountain said a number last night. Nobody will repeat it.', 'It talks to you, the mountain? What does it say?');
+  if (st.dread > courage(st, B) * 0.65 && st.stats.peakStage >= 1) say(4, 'We have a cart. I am only saying we have a cart.', 'My brother went over the hill. He says there are other valleys.', 'One thing and then another thing. I am tired.');
+  else if (st.belief > st.people.length * 0.6) say(1, 'We are not afraid. Should we be afraid?');
+
   // Food and fields.
   if (fields === 0) say(3, 'Nothing is planted. What are we waiting for?', 'We live on what is in the granary, and it is going down.');
   else if (food < need * 0.5) say(3, 'The granary is nearly bare.', 'We count the sacks every night now.', 'The children ask for more and there is no more.');
@@ -33,6 +46,15 @@ export function murmur(st, h, visit) {
     say(1, `${k.name}'s house keeps seed over the winter. I should ask them how.`);
   } else if (fields > 0) say(3, 'We ate the seed. What else was there?', 'Nobody remembers how the old ones kept seed.');
   if (st.stores.ridge.built && st.stores.ridge.seed >= 1) say(1, 'There is seed on the ridge, if the worst comes.');
+
+  const at = threats(st, B);
+  if (st.blight) say(4, `The ${CROP[st.blight.crop].name.toLowerCase()} is black to the root. Do not touch it.`);
+  else if (at.blight > 0) say(2, `${CROP[at.crops.crop].name}, ${CROP[at.crops.crop].name.toLowerCase()}, ${CROP[at.crops.crop].name.toLowerCase()}. My cousin's valley was all ${CROP[at.crops.crop].name.toLowerCase()} too.`);
+  if (at.raid > 0) say(2, 'A man asked me how full the granary was. He was not from here.');
+  if (at.feud > 0) say(2, 'We do not eat with that lot. It is about a goat.', `${st.lines[at.kin.line].name}'s people think they own the well.`);
+  if (at.fire > 0) say(1, 'My roof touches your roof touches his roof.');
+  if (at.fever > 0) say(1, 'Everybody coughs in the same room now.');
+  if (st.age) say(3, ...(st.age.kind === 'cold' ? ['My father had a summer coat. He showed me it once.', 'It snowed on the seedlings. In summer.'] : ['You can walk across the river. I do not like it.', 'The old men say it used to rain. They say a lot of things.']));
 
   // The river.
   if (flood && year - flood.year <= 2) say(3, 'The mud is still in the houses.', flood.level >= 2 ? 'The river took everything on the low ground.' : 'The water came up to the door this year.');

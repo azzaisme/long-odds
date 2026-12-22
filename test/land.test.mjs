@@ -145,7 +145,8 @@ test('customs decide what becomes of trees and game over the centuries', () => {
 });
 
 test('no timber means no new houses, and no firewood means a deadlier winter', () => {
-  let withWood = 0, without = 0, deathsCold = 0, deathsWarm = 0;
+  let withWood = 0, without = 0;
+  const cold = { deaths: 0, years: 0 }, warm = { deaths: 0, years: 0 };
   for (let seed = 1; seed <= 30; seed++) {
     for (const bare of [false, true]) {
       const st = prepared(seed);
@@ -157,16 +158,15 @@ test('no timber means no new houses, and no firewood means a deadlier winter', (
         setCustom(st, 'woodcut', 0, 'you');
         st.forest.wood = 0;
       }
-      const houses = st.households.length, people = st.people.length;
-      let births = 0;
-      runYears(st, 25);
+      const houses = st.households.length;
+      const sum = bare ? cold : warm;
+      for (let y = 0; y < 25; y++) (sum.years += st.people.length), runYears(st, 1);
+      sum.deaths += st.stats.deaths;
       (bare ? (without += st.households.length - houses) : (withWood += st.households.length - houses));
-      const deaths = people + st.stats.births - st.people.length;
-      (bare ? (deathsCold += deaths) : (deathsWarm += deaths));
-      void births;
     }
   }
-  assert.ok(without <= 0, `houses founded with no timber: ${without}`);
-  assert.ok(withWood > 20, `houses founded with timber: ${withWood}`);
-  assert.ok(deathsCold > deathsWarm * 1.2, `deaths in 25 years: cold ${deathsCold} vs warm ${deathsWarm}`);
+  // Families from downriver bring their own; nobody else can found a house.
+  assert.ok(withWood > 20 && without < withWood / 10, `houses founded with timber ${withWood}, without ${without}`);
+  const rate = (s) => s.deaths / s.years;
+  assert.ok(rate(cold) > rate(warm) * 1.2, `deaths a year for each person: cold ${rate(cold).toFixed(4)}, warm ${rate(warm).toFixed(4)}`);
 });

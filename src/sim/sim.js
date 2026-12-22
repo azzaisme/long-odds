@@ -2,15 +2,20 @@
 // State is a plain JSON-compatible object: clone with cloneSim(), fingerprint with hashState().
 // One call to step() advances one season. Jump length only decides how many times step() runs.
 import { BALANCE } from './balance.js';
-import { rngNext, hashSeed } from './rng.js';
+import { rngNext, hashSeed, makeRng } from './rng.js';
 import { PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, householdName } from './world.js';
-import { IDEA, PRACTICES, CUSTOMS, CROP, BRIDGE, defaultCustoms, customValue, mod } from './decisions.js';
+import { IDEA, PRACTICES, CUSTOMS, CROP, CROPS, BRIDGE, LAND, defaultCustoms, customValue, mod, landMod } from './decisions.js';
 import { give, addFamily, addPerson, refreshHouseholds, removePeopleOf, peopleYear, teachEveryone, canBetroth, person, membersOf } from './people.js';
+import { omen, omenText, idolFx } from './omens.js';
+import { troubles, harvestIn, frighten, flight } from './troubles.js';
+import { runThreads } from './asks.js'; // asks.js uses functions of this file in turn; both only at run time
 
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
 export const FLOOD_NAMES = ['', 'High water', 'Flood', 'Great flood'];
 
-export function createSim(seed, B = BALANCE) {
+// `land` names a valley from LANDS; without one it is the first valley.
+export function createSim(seed, B = BALANCE, land = 'low') {
+  const start = { ...B.start, ...LAND[land].start };
   const st = {
     seed: seed >>> 0,
     rng: { a: hashSeed('long-odds', seed >>> 0) },
@@ -28,7 +33,7 @@ export function createSim(seed, B = BALANCE) {
     })),
     houses: HOUSE_SLOTS.map((h) => ({ id: h.id, elev: h.elev, state: 'gone', hid: null, since: 0 })),
     stores: {
-      low: { built: true, food: B.start.food, seed: B.start.seed },
+      low: { built: true, food: start.food, seed: start.seed },
       ridge: { built: false, food: 0, seed: 0, builtBy: null, builtYear: null },
     },
     river: { wet: 1, level: 0, drought: false, floods: [], lastFlood: null },
@@ -52,15 +57,35 @@ export function createSim(seed, B = BALANCE) {
     chronicle: [], // turning points (priority 3)
     recoveries: [], // recoveries traceable to stored ridge seed or taught practice
     actions: [], // player interventions
-    stats: { deaths: 0, firstDeath: null, felled: 0, hunted: 0, births: 0, weddings: 0, rains: 0, slides: 0, tornadoes: 0, eruptions: 0, peakStage: 0, floods: 0, greatFloods: 0, droughts: 0, peakHouseholds: B.start.households, left: 0, settled: 0 },
+    stats: { deaths: 0, firstDeath: null, felled: 0, hunted: 0, births: 0, weddings: 0, rains: 0, slides: 0, tornadoes: 0, eruptions: 0, peakStage: 0, floods: 0, greatFloods: 0, droughts: 0, peakHouseholds: start.households, peakPeople: 0, left: 0, settled: 0, blights: 0, fevers: 0, fires: 0, raids: 0, feuds: 0, ages: 0 },
+    age: null, // a run of cold or dry decades: { kind, from, until }
+    blight: null, // { crop, from, until }
+    dread: 0, // what the last years have done to people's nerve
+    // The god's side of things. None of it touches the valley until he acts.
+    land,
+    belief: B.belief.start, // what they will believe of him: bet with, or spent on omens
+    omens: [], // ids of omens waiting
+    omenUses: {}, // id -> times it has fired
+    idol: { shape: 'self', year: 0, name: null, words: null }, // what they think he looks like
+    asks: [], // what people want of him this visit
+    asked: [], // ids asked in recent visits, so they do not repeat
+    threads: [], // consequences still to come
+    prophet: null, // { name, until }: somebody who speaks for him
+    calm: null, // the mountain is holding the river back until this year
+    bet: null, // the bet riding on this jump
+    bets: { made: 0, won: 0, streak: 0, best: 0, recent: [] },
+    won: 0, // belief won from the mountain, all told
+    long: null, // the Long Bet: { year, struck, done }
+    asleep: false, // the mountain, once it has lost everything
   };
   const rand = () => rngNext(st.rng);
-  for (let i = 0; i < B.start.households; i++) {
+  for (let i = 0; i < start.households; i++) {
     const h = addHousehold(st, false, B);
     const couple = addFamily(st, h, 0, rand, B);
-    if (i < B.start.knowing) for (const p of couple) give(p, 'seed', { root: 'elder', year: 0, by: h.name });
+    if (i < start.knowing) for (const p of couple) give(p, 'seed', { root: 'elder', year: 0, by: h.name });
   }
   refreshHouseholds(st, 0, B);
+  st.stats.peakPeople = st.people.length;
   return st;
 }
 
@@ -91,7 +116,7 @@ export function hashState(st) {
   return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
 }
 
-function addHousehold(st, preferRidge, B = BALANCE) {
+export function addHousehold(st, preferRidge, B = BALANCE) {
   const order = preferRidge ? ['ridge', 'low'] : ['low', 'ridge'];
   let slot = null;
   const stage = st.civ.stage;
@@ -115,7 +140,7 @@ function addHousehold(st, preferRidge, B = BALANCE) {
   return h;
 }
 
-function removeHousehold(st, h, year) {
+export function removeHousehold(st, h, year) {
   const slot = st.houses[h.house];
   if (slot) {
     slot.state = 'empty';
@@ -202,6 +227,10 @@ function spring(st, B, year, say) {
   let unplanted = 0;
   const first = customValue(st, 'plant');
   const order = st.plots.filter((p) => p.state === 'fallow' && (!p.far || reach)).sort((a, b) => (a.elev === b.elev ? a.id - b.id : a.elev === first ? -1 : 1));
+  if (order.length && st.stores.low.seed + st.stores.ridge.seed < 1 && omen(st, 'seed')) {
+    st.stores.low.seed += B.omen.seed;
+    say(3, 'omen', omenText('seed'), { omen: 'seed' });
+  }
   for (const p of order) {
     if (next >= slots.length) break;
     let ridgeSeed = false;
@@ -266,6 +295,35 @@ function endIfEmpty(st, year, say, cause) {
   say(3, 'collapse', `Nobody is left in the valley. ${cause}`);
 }
 
+// The mountain goes up. `kind`: 'ash' starves the harvests; 'severe' also sends fire and mud down
+// the valley; 'long' is what it does to win the Long Bet.
+function erupt(st, B, year, say, rand, kind) {
+  const Hz = B.hazards;
+  const sky = st.sky;
+  const alive = isAlive(st);
+  const severe = kind !== 'ash';
+  const hold = st.civ.stage >= 4;
+  sky.erupted = severe ? 'severe' : 'ash';
+  sky.ash = (kind === 'long' ? B.long.ash : Hz.ashYield).length;
+  sky.fertile = Hz.fertileYears;
+  sky.lastEruption = { year, severe };
+  st.stats.eruptions++;
+  frighten(st, B.dread.eruption[kind] * (1 - B.dread.warned * mod(st, 'eruptionSave')));
+  if (!severe) {
+    say(alive ? 3 : 2, 'eruption', 'The mountain erupted. Ash is falling on the fields and the river runs thick with mud.', { severe, n: 0 });
+    return;
+  }
+  const chance = kind === 'long' ? (hold ? B.long.lossHold : B.long.loss) : hold ? Hz.severeLossHold : Hz.severeLoss;
+  const lossChance = chance * (1 - mod(st, 'eruptionSave'));
+  const lost = st.households.filter(() => rand() < lossChance);
+  for (const h of lost) destroyHousehold(st, h, year);
+  for (const p of st.plots) if (p.state === 'planted' || p.state === 'fallow') Object.assign(p, { state: 'damaged', stage: null, since: year });
+  if (kind === 'long') for (const s of [st.stores.low, st.stores.ridge]) (s.food *= 1 - B.long.stores), (s.seed *= 1 - B.long.stores);
+  const what = kind === 'long' ? ['The top came off the mountain.', 'It went up again.', 'And again.', 'And once more, for the look of it.'][Math.min(3, st.long.struck)] : 'The mountain erupted.';
+  say(3, 'eruption', alive ? `${what} Fire and mud came down the valley: ${plural(lost.length, 'household')} lost, every field buried.` : `${what} It buried the empty valley in mud.`, { severe, n: lost.length, long: kind === 'long' });
+  endIfEmpty(st, year, say, `The eruption of year ${year} destroyed the settlement.`);
+}
+
 function summer(st, B, year, say, rand) {
   const F = B.flood;
   const Hz = B.hazards;
@@ -280,28 +338,29 @@ function summer(st, B, year, say, rand) {
   if (sky.ash > 0) sky.ash--;
   else if (sky.fertile > 0) sky.fertile--;
 
-  // The volcano: smoke for a few years, then the eruption.
+  // The volcano: smoke for a few years, then the eruption. In the Long Bet it goes up on the year
+  // it has chosen, and again each summer until it has nothing left.
   let lahar = false;
-  if (sky.rumble > 0) {
+  const long = st.long && !st.long.done ? st.long : null;
+  if (long && year === long.year - Hz.rumbleYears) {
+    sky.rumble = Hz.rumbleYears;
+    if (alive) say(3, 'rumble', 'The mountain has started. It said it would.');
+  } else if (sky.rumble > 0) {
     sky.rumble--;
+    const blast = !!long && year >= long.year;
     if (sky.rumble === 0) {
-      const severe = rSev < Hz.severeShare;
-      sky.erupted = severe ? 'severe' : 'ash';
-      sky.ash = Hz.ashYield.length;
-      sky.fertile = Hz.fertileYears;
-      sky.lastEruption = { year, severe };
-      st.stats.eruptions++;
-      lahar = true;
-      if (severe) {
-        const lossChance = (stage >= 4 ? Hz.severeLossHold : Hz.severeLoss) * (1 - mod(st, 'eruptionSave'));
-        const lost = st.households.filter(() => rand() < lossChance);
-        for (const h of lost) destroyHousehold(st, h, year);
-        for (const p of st.plots) if (p.state === 'planted' || p.state === 'fallow') Object.assign(p, { state: 'damaged', stage: null, since: year });
-        say(3, 'eruption', alive ? `The mountain erupted. Fire and mud came down the valley: ${plural(lost.length, 'household')} lost, every field buried.` : 'The mountain erupted and buried the empty valley in mud.', { severe, n: lost.length });
-        endIfEmpty(st, year, say, `The eruption of year ${year} destroyed the settlement.`);
-      } else say(alive ? 3 : 2, 'eruption', 'The mountain erupted. Ash is falling on the fields and the river runs thick with mud.', { severe, n: 0 });
+      if (omen(st, 'quiet')) say(3, 'omen', blast ? 'The top of the mountain lifted, and settled again. That was one of the four. It would like it known that it was tired.' : omenText('quiet'), { omen: 'quiet' });
+      else {
+        lahar = true;
+        erupt(st, B, year, say, rand, blast ? 'long' : rSev < Hz.severeShare ? 'severe' : 'ash');
+      }
+      if (blast) {
+        long.struck++;
+        if (long.struck < B.long.blasts) sky.rumble = 1; // again next summer
+        else long.done = true;
+      }
     } else if (alive) say(2, 'rumble', 'The mountain is smoking and the ground shakes.');
-  } else if (rVol < Hz.eruptChance) {
+  } else if (!long && !st.asleep && rVol < Hz.eruptChance * landMod(st, 'erupt')) {
     sky.rumble = Hz.rumbleYears;
     if (alive) say(3, 'rumble', 'Smoke is rising from the mountain for the first time in living memory.');
   }
@@ -312,10 +371,16 @@ function summer(st, B, year, say, rand) {
     st.stats.rains++;
   }
   const boost = (rain ? Hz.rainFloodBoost : 1) * (1 + B.forest.runoff * (1 - forestCover(st, 'west', B))); // bare ground sheds water
+  const flows = wet * boost * landMod(st, 'flood');
   let level = 0;
-  if (r < F.extremeChance * wet * boost) level = 3;
-  else if (r < (F.extremeChance + F.majorChance) * wet * boost) level = 2;
-  else if (r < (F.extremeChance + F.majorChance + F.minorChance) * wet * boost) level = 1;
+  if (r < F.extremeChance * flows) level = 3;
+  else if (r < (F.extremeChance + F.majorChance) * flows) level = 2;
+  else if (r < (F.extremeChance + F.majorChance + F.minorChance) * flows) level = 1;
+  if (level > 1 && st.calm !== null && year < st.calm) level = 1; // the mountain is leaning on it
+  if (level > 1 && omen(st, 'river')) {
+    level = 0;
+    say(3, 'omen', omenText('river'), { omen: 'river' });
+  }
   if (lahar) level = Math.max(level, 2);
   // A fated valley (the tutorial's): the river comes over the bank every year of a set span.
   if (st.fate && year >= st.fate.from && year <= st.fate.to) level = 3;
@@ -337,7 +402,11 @@ function summer(st, B, year, say, rand) {
   }
 
   // Tornado: one elevation is in its path.
-  if (rTor < Hz.tornadoChance) {
+  if (rTor < Hz.tornadoChance * landMod(st, 'tornado')) {
+    if (omen(st, 'wind')) say(3, 'omen', omenText('wind'), { omen: 'wind' });
+    else tornado();
+  }
+  function tornado() {
     const side = rSide < 0.5 ? 'low' : 'ridge';
     sky.tornado = side;
     sky.lastTornado = { year, side };
@@ -350,6 +419,7 @@ function summer(st, B, year, say, rand) {
     for (const h of lost) destroyHousehold(st, h, year);
     const store = side === 'low' ? st.stores.low : st.stores.ridge;
     if (stage < 4) store.food *= 1 - Hz.tornadoStoreLoss;
+    if (lost.length) frighten(st, B.dread.tornado);
     const where = side === 'low' ? 'the floodplain' : 'the ridge';
     if (lost.length || lostCrops) say(lost.length ? 3 : 2, 'tornado', `A tornado crossed ${where}: ${[lost.length ? `${plural(lost.length, 'house')} torn down` : '', lostCrops ? `${plural(lostCrops, 'field')} stripped` : ''].filter(Boolean).join(', ')}.`, { side, n: lost.length });
     else say(alive ? 2 : 1, 'tornado', `A tornado crossed ${where}${stage >= 4 && alive ? '; the Hold stood through it' : ''}.`, { side, n: 0 });
@@ -357,9 +427,10 @@ function summer(st, B, year, say, rand) {
   }
 
   // Landslide off the slope onto the nearest ridge fields and the ridge store.
-  if (rSlide < Hz.slideChance * (rain ? Hz.slideRainBoost : 1) * (sky.erupted ? Hz.slideEruptBoost : 1) * (1 + B.forest.slides * (1 - forestCover(st, 'east', B)))) {
+  if (rSlide < Hz.slideChance * landMod(st, 'slide') * (rain ? Hz.slideRainBoost : 1) * (sky.erupted ? Hz.slideEruptBoost : 1) * (1 + B.forest.slides * (1 - forestCover(st, 'east', B)))) {
     sky.slide = true;
     sky.lastSlide = { year };
+    frighten(st, B.dread.landslide);
     st.stats.slides++;
     let buried = 0;
     for (const p of st.plots.filter((q) => q.elev === 'ridge').slice(0, 2)) if (p.state === 'planted' || p.state === 'fallow') Object.assign(p, { state: 'damaged', stage: null, since: year }), buried++;
@@ -374,7 +445,11 @@ function summer(st, B, year, say, rand) {
     const bits = [buried ? `buried ${plural(buried, 'ridge field')}` : '', seedLost >= 0.5 ? `broke into the ridge store and took ${Math.round(seedLost)} seed` : ''].filter(Boolean);
     say(alive && bits.length ? 3 : 2, 'landslide', bits.length ? `A landslide ${bits.join(' and ')}.` : 'A landslide came down the slope.', { n: buried });
   }
-  const drought = level === 0 && rd < B.drought.chance * (2 - wet);
+  let drought = level === 0 && rd < B.drought.chance * (2 - wet) * landMod(st, 'drought') * (st.age && st.age.kind === 'dry' ? B.trouble.age.dry.drought : 1);
+  if (drought && st.year0.planted > 0 && omen(st, 'rain')) {
+    drought = false;
+    say(3, 'omen', omenText('rain'), { omen: 'rain' });
+  }
   st.river.level = level;
   st.river.drought = drought;
 
@@ -416,6 +491,7 @@ function summer(st, B, year, say, rand) {
       if (seedLost >= 0.5) st.seedLostYear = year;
     }
     st.floodMemory += F.memoryGain[level];
+    if (lost || seedLost >= 0.5) frighten(st, B.dread.flood[level]);
     st.river.floods.push({ year, level });
     st.river.floods = st.river.floods.filter((f) => year - f.year <= F.lineYears);
     st.river.lastFlood = { year, level };
@@ -448,13 +524,16 @@ function summer(st, B, year, say, rand) {
     if (isAlive(st) && st.year0.planted > 0) say(2, 'drought', 'Drought. The ridge fields are parched.');
   }
   for (const p of st.plots) if (p.state === 'planted') p.stage = 'ripe';
+  troubles(st, B, year, say, destroyHousehold, removeHousehold);
+  endIfEmpty(st, year, say, 'What the years left, the last of it took.');
 }
 
 function autumn(st, B, year, say, rand) {
   const drought = st.river.drought;
   const Hz = B.hazards;
   const sky = st.sky;
-  const skyMult = sky.ash > 0 ? Hz.ashYield[Hz.ashYield.length - sky.ash] : sky.fertile > 0 ? Hz.fertileYield : 1;
+  const ashes = st.long && st.long.struck ? B.long.ash : Hz.ashYield;
+  const skyMult = sky.ash > 0 ? ashes[Math.max(0, ashes.length - sky.ash)] : sky.fertile > 0 ? Hz.fertileYield : 1;
   const terrace = 1 + mod(st, 'ridgeYield');
   const lowBonus = 1 + mod(st, 'lowYield');
   const allBonus = 1 + mod(st, 'yieldAll');
@@ -479,7 +558,7 @@ function autumn(st, B, year, say, rand) {
     const crop = CROP[p.crop];
     const dry = drought ? 1 - (1 - B.drought[p.elev]) * crop.drought * (1 - droughtSave) : 1;
     const mult = dry * skyMult * (sky.rain && p.elev === 'low' ? Hz.rainLowYield : 1);
-    const f = B.yield[p.elev] * crop.yield * (p.far ? B.bridge.farYield : 1) * (p.elev === 'ridge' ? terrace : lowBonus) * allBonus * B.stages.yield[st.civ.stage] * mult * noise;
+    const f = B.yield[p.elev] * landMod(st, p.elev) * crop.yield * (p.far ? B.bridge.farYield : 1) * (p.elev === 'ridge' ? terrace : lowBonus) * allBonus * B.stages.yield[st.civ.stage] * mult * noise * harvestIn(st, p.crop, B);
     const s = (p.workerKnows ? B.seedSaved.trained : B.seedSaved.untrained) * Math.min(1, mult + 0.2);
     food += f;
     seed += s;
@@ -512,7 +591,7 @@ function autumn(st, B, year, say, rand) {
 function winter(st, B, year, say, rand) {
   const low = st.stores.low;
   const ridge = st.stores.ridge;
-  const spoil = B.spoil.food * (1 - mod(st, 'spoilCut', 0.8));
+  const spoil = B.spoil.food * landMod(st, 'spoil') * (1 - mod(st, 'spoilCut', 0.8));
   const seedSpoil = B.spoil.seed * (1 - mod(st, 'seedKeep', 0.9));
   low.food *= 1 - spoil;
   ridge.food *= 1 - spoil;
@@ -544,8 +623,13 @@ function winter(st, B, year, say, rand) {
       if (rule === 'eat') take(ridge, 'seed');
     }
     if (left > 0 && st.bridge.built) left *= 1 - B.bridge.trade; // grain bought across the river
+    if (left / need >= B.omen.winterFrom && omen(st, 'winter')) {
+      left = 0;
+      say(3, 'omen', omenText('winter'), { omen: 'winter' });
+    }
     const shortage = left / need;
     st.year0.shortage = shortage;
+    frighten(st, B.dread.hunger * shortage);
 
     if (shortage > 0.001) {
       const knew = knowers(st);
@@ -566,6 +650,7 @@ function winter(st, B, year, say, rand) {
       }
     }
 
+    if (isAlive(st)) flight(st, B, year, say, removeHousehold);
     if (isAlive(st)) {
       // The people's year: deaths, learning, marriages between houses, births, new ideas.
       const stock = low.food + ridge.food;
@@ -588,6 +673,8 @@ function winter(st, B, year, say, rand) {
       };
       const cold = woodYear(st, B, year, say);
       peopleYear(st, B, year, say, rand, shortage, found, cold * B.forest.coldDeaths);
+      if (st.threads.length) runThreads(st, B, year, say);
+      st.stats.peakPeople = Math.max(st.stats.peakPeople, st.people.length);
 
       // Houses with no adult left: children go to kin, the house stands empty.
       const grown = new Map();
@@ -630,6 +717,15 @@ function winter(st, B, year, say, rand) {
           say(2, 'newcomers', `${h.name}'s family arrived ${st.bridge.built ? 'over the bridge' : 'from downriver'} and settled${brought}. A new family line.`);
         }
       }
+      if (isAlive(st) && st.households.length <= B.omen.roadAt && omen(st, 'road')) {
+        for (let i = 0; i < 3; i++) {
+          const h = addHousehold(st, uphill, B);
+          if (h) addFamily(st, h, year, rand, B), founded++;
+        }
+        low.food += B.omen.roadFood;
+        low.seed += B.omen.roadSeed;
+        say(3, 'omen', omenText('road'), { omen: 'road' });
+      }
       if (founded) {
         st.stats.settled += founded;
         st.stats.peakHouseholds = Math.max(st.stats.peakHouseholds, st.households.length);
@@ -641,9 +737,10 @@ function winter(st, B, year, say, rand) {
     }
     if (isAlive(st)) {
       // Customs slip back toward what villages do unprompted.
+      const own = makeRng(hashSeed('drift', st.rng.a, year));
       for (const c of CUSTOMS) {
-        const rdrift = rand();
-        if (st.civ.stage >= 4 || st.customs[c.id] === c.base || rdrift >= B.customDrift) continue;
+        const rdrift = c.own ? own() : rand();
+        if (st.civ.stage >= 4 || st.customs[c.id] === c.base || rdrift >= B.customDrift || (st.prophet && year < st.prophet.until)) continue;
         st.customs[c.id] += st.customs[c.id] > c.base ? -1 : 1;
         say(2, 'custom-drift', `An old custom has slipped. ${c.name}: now "${c.options[st.customs[c.id]].label}".`);
       }
@@ -691,6 +788,8 @@ function winter(st, B, year, say, rand) {
     st.forest.bare[side] = bare;
   }
   st.floodMemory *= B.flood.memoryDecay;
+  st.dread *= B.dread.fade;
+  st.belief *= B.belief.fade; // they forget him a little every year
   const C = B.climate;
   st.river.wet = Math.max(C.min, Math.min(C.max, st.river.wet + (1 - st.river.wet) * C.revert + (rand() - 0.5) * C.drift));
 }
@@ -704,7 +803,7 @@ function hunt(st, B, year, say, adults) {
     const g = st.forest.game[side];
     const cap = F.gameCap * forestCover(st, side, B);
     let take = 0;
-    if (adults > 0 && rate > 0 && forestReach(st, side)) take = Math.min(g * rate, adults * F.huntPerAdult - food, g);
+    if (adults > 0 && rate > 0 && forestReach(st, side)) take = Math.min(g * rate, adults * F.huntPerAdult * (1 + idolFx(st, 'hunt')) - food, g);
     take = Math.max(0, take);
     let next = g - take;
     next += cap > 0 ? F.gameGrowth * next * (1 - next / cap) : -next; // logistic; no forest, no game
@@ -730,7 +829,7 @@ function woodYear(st, B, year, say) {
   const F = B.forest;
   const forest = st.forest;
   const rule = customValue(st, 'woodcut');
-  const need = st.people.length * F.fuel;
+  const need = st.people.length * F.fuel * landMod(st, 'fuel') * (st.age && st.age.kind === 'cold' ? B.trouble.age.cold.fuel : 1);
   // Cut toward two winters' fuel plus a house and a year of bridge work.
   const want = need * 2 + F.houseWood + (st.bridge.plan && st.bridge.plan !== st.bridge.built ? F.bridgeWood[st.bridge.plan] : 0);
   if (rule !== 'none') {
@@ -756,7 +855,7 @@ function woodYear(st, B, year, say) {
     if (f.cleared || f.wood >= F.standWood) return f.wood;
     const seeded = f.wood > 0 || [stands[i - 1], stands[i + 1]].some((n) => n && n.side === f.side && n.wood >= F.seedFrom);
     // Fastest at half-grown; a bare stand starts from seedlings.
-    return seeded ? Math.min(F.standWood, Math.max(F.seedling, f.wood + F.regrow * f.wood * (1 - f.wood / F.standWood))) : 0;
+    return seeded ? Math.min(F.standWood, Math.max(F.seedling, f.wood + F.regrow * landMod(st, 'regrow') * f.wood * (1 - f.wood / F.standWood))) : 0;
   });
   stands.forEach((f, i) => (f.wood = grown[i]));
   return cold;
@@ -848,12 +947,26 @@ export function stageBlock(st, B = BALANCE) {
   return null;
 }
 
+// The crop with the fewest fields.
+function leastSown(st) {
+  const n = (id) => builtPlots(st).filter((p) => p.crop === id).length;
+  return CROPS.reduce((a, c) => (n(c.id) < n(a) ? c.id : a), 'grain');
+}
+
 function adapt(st, B, year, say, rand) {
   const r1 = rand();
   const r2 = rand();
   const r3 = rand();
   const built = builtPlots(st);
   if (built.length === 0) return; // no farming tradition to extend
+  const mixed = customValue(st, 'sow') === 'mixed';
+  if (mixed) {
+    // One field a year is changed over, until no crop has much more than its share.
+    const count = Object.fromEntries(CROPS.map((c) => [c.id, built.filter((p) => p.crop === c.id).length]));
+    const most = CROPS.reduce((a, c) => (count[c.id] > count[a] ? c.id : a), 'grain');
+    const least = leastSown(st);
+    if (count[most] - count[least] > 1) built.find((p) => p.crop === most).crop = least;
+  }
   const H = st.households.length;
   const seed = st.stores.low.seed + st.stores.ridge.seed;
   const food = st.stores.low.food + st.stores.ridge.food;
@@ -870,7 +983,7 @@ function adapt(st, B, year, say, rand) {
     const same = st.plots.filter((q) => q.elev === p.elev && q !== p && (q.state === 'fallow' || q.state === 'damaged'));
     const tally = {};
     for (const q of same) tally[q.crop] = (tally[q.crop] || 0) + 1;
-    p.crop = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || (a < b ? -1 : 1))[0] || 'grain'; // villages plant what their neighbours plant
+    p.crop = mixed ? leastSown(st) : Object.keys(tally).sort((a, b) => tally[b] - tally[a] || (a < b ? -1 : 1))[0] || 'grain'; // villages plant what their neighbours plant
     if (p.state === 'forest') {
       const f = st.forest.stands[p.stand];
       st.forest.wood += f.wood;

@@ -26,6 +26,7 @@ export const IDEAS = [
   { id: 'canals', name: 'Canals', from: ['levee', 'irrigation'], does: 'The river put to work: floodplain fields yield up to 25% more.', fx: { lowYield: 0.25 } },
   { id: 'vault', name: 'Seed vault', from: ['jars', 'sealed'], does: 'Seed kept for generations, and safe from water.', fx: { seedKeep: 0.4, granarySave: 0.2 } },
   { id: 'school', name: 'School', from: ['almanac', 'jars'], does: 'Children are taught what the village knows, not only what their parents know.', fx: { schooling: 1 } },
+  { id: 'physic', name: 'Physic garden', from: ['dry', 'watch'], does: 'Herbs hung to dry, and somebody who counts the days: a fever takes up to half as many.', fx: { feverSave: 0.5 } },
   { id: 'guild', name: 'Masons’ guild', from: ['walls', 'levee'], does: 'Built to last: everything yields a little more and storms break less.', fx: { yieldAll: 0.1, tornadoSave: 0.2 } },
 ];
 IDEAS.forEach((idea, i) => (idea.bit = 1 << i));
@@ -60,6 +61,8 @@ export const CUSTOMS = [
     options: [{ label: 'Never', v: 0, t: ['game+', 'food-'] }, { label: 'Lightly', v: 0.08, t: ['game+', 'food-'] }, { label: 'As the pot needs', v: 0.2, t: ['food+', 'game-'] }, { label: 'All that can be caught', v: 0.45, t: ['food+', 'game-'] }] },
   { id: 'clearing', name: 'Forest into fields', ask: 'When the open ground is all taken, does the village clear forest for fields?', base: 1,
     options: [{ label: 'Never', v: 'never', t: ['forest+', 'game+', 'fields-'] }, { label: 'Only in a hungry year', v: 'hungry', t: ['fields+', 'forest-'] }, { label: 'Whenever land runs out', v: 'always', t: ['fields+', 'forest-', 'game-', 'flood risk+', 'landslide risk+'] }] },
+  { id: 'sow', name: 'What goes in a field', ask: 'When nobody has said otherwise, what does the village sow?', base: 0, own: true,
+    options: [{ label: 'What the neighbours sow', v: 'same', t: [] }, { label: 'Whatever there is least of', v: 'mixed', t: ['blight losses-', 'drought losses-', 'harvest-'] }] },
 ];
 export const CUSTOM = Object.fromEntries(CUSTOMS.map((c) => [c.id, c]));
 
@@ -85,7 +88,7 @@ export const BRIDGE = Object.fromEntries(BRIDGES.map((b) => [b.id, b]));
 const FX_TOUCH = {
   spoilCut: 'food spoilage-', ridgeYield: 'ridge harvest+', granarySave: 'flood losses-', eruptionSave: 'eruption deaths-',
   tornadoSave: 'storm losses-', slideSave: 'landslide losses-', seedKeep: 'seed spoilage-', yieldAll: 'harvest+',
-  highWaterSave: 'flood losses-', droughtSave: 'drought losses-', lowYield: 'floodplain harvest+', schooling: 'ideas kept+',
+  highWaterSave: 'flood losses-', droughtSave: 'drought losses-', feverSave: 'fever deaths-', lowYield: 'floodplain harvest+', schooling: 'ideas kept+',
 };
 for (const idea of IDEAS) idea.t = idea.id === 'seed' ? ['seed in store+', 'fields restored+', 'seed kept safe+'] : [...new Set(Object.keys(idea.fx).map((k) => FX_TOUCH[k]))];
 // Work done on the ground.
@@ -119,6 +122,7 @@ export function mod(st, key, cap = 0.95) {
     for (const h of st.households) if (h.mask & bit) n++;
     v += (f * n) / H;
   }
+  if (st.idol) v += IDOL[st.idol.shape].fx[key] || 0;
   return Math.min(cap, v);
 }
 // Ideas that only this pairing brings within reach: each needs something from both sides.
@@ -137,3 +141,140 @@ export function decisionCount(households, fields) {
     crops: CROPS.length * fields,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// The bet. The mountain prices three jumps from the valley as it finds it. The god may back one of
+// them with belief. `claim` is the god's side of it and `says` is the mountain's; {n}, {name} and
+// so on are filled in when the bet is made. What each one tests is in bets.js.
+export const BETS = [
+  { id: 'alive', claim: 'Anyone at all', says: 'There will not be a soul.' },
+  { id: 'homes', claim: '{n} households', says: 'They will never fill {n} houses.' },
+  { id: 'people', claim: '{n} people', says: '{n} of them? They cannot stand each other.' },
+  { id: 'stage', claim: 'A {stage}, or better', says: 'A {stage}. From this lot.' },
+  { id: 'food', claim: '{n} food in store', says: 'The granary will be mice, wall to wall.' },
+  { id: 'seed', claim: '{n} seed in the ridge store', says: 'They will eat it. Seed is made of food.' },
+  { id: 'idea', claim: 'Somebody who still knows {idea}', says: 'Gone by the second funeral.' },
+  { id: 'line', claim: 'The line of {name}, unbroken', says: '{name}’s people. I have seen better prospects in moss.' },
+  { id: 'lines', claim: '{n} family lines, unbroken', says: 'Families end. Give them time and they all end.' },
+  { id: 'trees', claim: 'Half the {side} forest, standing', says: 'They will burn the lot and complain of the cold.' },
+  { id: 'game', claim: 'Deer in the {side} forest', says: 'They will eat the last one and ask where the deer went.' },
+  { id: 'bridge', claim: 'A bridge you can walk over', says: 'Rivers eat bridges. I have watched.' },
+  { id: 'fields', claim: '{n} fields in use', says: 'Thistles. Nothing but thistles.' },
+  { id: 'ridge', claim: '{n} houses up on the ridge', says: 'They like it by the water. So does the water.' },
+  { id: 'old', claim: 'Somebody aged {n} or more', says: 'Nobody down there gets old.' },
+  { id: 'fed', claim: 'Nobody driven out by hunger', says: 'Somebody will leave hungry. Somebody always does.' },
+  { id: 'spark', claim: 'An idea nobody has had yet', says: 'They will think of nothing. They have had years.' },
+  { id: 'long', claim: 'Anyone at all, after I am finished', says: 'Everything I have, against everything you have.' },
+];
+export const BET = Object.fromEntries(BETS.map((b) => [b.id, b]));
+
+// Omens. Bought with belief during a visit; each waits until its moment comes, fires once by
+// itself while the god is away, and is gone. `t` is what it touches, `fired` is what they saw.
+export const OMENS = [
+  { id: 'river', name: 'The river stops', does: 'The first flood that would top the bank does not.', t: ['flood losses-'], fired: 'The river rose to the top of the bank, stood there a while, and went down again.' },
+  { id: 'winter', name: 'The pot stays full', does: 'In the first hungry winter there is enough to eat.', t: ['people leaving-'], fired: 'The stores were empty by midwinter. The pot was not.' },
+  { id: 'seed', name: 'A jar in the wall', does: 'The first spring with no seed, somebody finds enough for five fields.', t: ['seed in store+'], fired: 'Behind a loose stone in the granary: a jar, and in it enough seed for five fields.' },
+  { id: 'road', name: 'Carts on the road', does: 'When three houses or fewer are left, three families arrive.', t: ['people+'], fired: 'Three families came over the hill with carts. They said a blue light had pointed.' },
+  { id: 'rain', name: 'Rain on the third day', does: 'The first drought breaks.', t: ['drought losses-'], fired: 'Nothing for ten weeks. On the third day of asking, it rained.' },
+  { id: 'dream', name: 'A dream', does: 'The first idea to die with its last keeper comes back to a child.', t: ['ideas kept+'], fired: '{name}, who is {n}, woke up knowing {idea}.' },
+  { id: 'wind', name: 'The wind turns', does: 'The first tornado goes round.', t: ['storm losses-'], fired: 'A tornado came up the valley, thought about it, and went round.' },
+  { id: 'fever', name: 'A mark on every door', does: 'The first fever goes past.', t: ['fever deaths-'], fired: 'There was fever all down the valley that year. It stopped at the first door.' },
+  { id: 'quiet', name: 'The mountain holds its breath', does: 'The first eruption is only smoke. The mountain will not like this.', t: ['eruption deaths-'], fired: 'The mountain smoked for three years and then stopped, like somebody who has forgotten what they came in for.' },
+];
+export const OMEN = Object.fromEntries(OMENS.map((o) => [o.id, o]));
+
+// What they think the god looks like. The longer he stays away the worse they remember him, and
+// whatever they carve is what they live by. `fx` uses the same keys as ideas, plus `birth`,
+// `invent`, `hunt` and `awe` (belief on arrival).
+export const IDOLS = [
+  { id: 'self', name: 'yourself', sees: 'A fair likeness. They got the light right.', fx: {} },
+  { id: 'goat', name: 'a goat', sees: 'Horns, beard, an expression of contempt. They farm the slopes as if you were up there watching.', fx: { ridgeYield: 0.25, lowYield: -0.1 } },
+  { id: 'heron', name: 'a heron', sees: 'One leg, long neck. They keep an eye on the water, as you would.', fx: { highWaterSave: 0.4, granarySave: 0.2, droughtSave: -0.2 } },
+  { id: 'jar', name: 'a jar', sees: 'You showed them how to keep seed. Somebody remembered the packaging.', fx: { seedKeep: 0.5, spoilCut: 0.15 } },
+  { id: 'owl', name: 'an owl', sees: 'Everybody here asks why. It holds up the ploughing.', fx: { invent: 1, yieldAll: -0.05 } },
+  { id: 'sheaf', name: 'a sheaf of grain', sees: 'They bow to it, and then they eat it.', fx: { yieldAll: 0.1, seedKeep: -0.4 } },
+  { id: 'fish', name: 'a fish', sees: 'Somebody once saw you standing near the river.', fx: { lowYield: 0.15, ridgeYield: -0.15 } },
+  { id: 'gran', name: 'somebody’s grandmother', sees: 'Shawl, stick, opinions. There are children everywhere.', fx: { birth: 0.3, spoilCut: -0.1 } },
+  { id: 'bear', name: 'a bear', sees: 'You were taller each time they told it. They hunt as if it were expected.', fx: { hunt: 0.6 } },
+  { id: 'mountain', name: 'the mountain', sees: 'They have been praying in the wrong direction.', fx: { eruptionSave: 0.5, awe: -0.5 } },
+  { id: 'heads', name: 'a man with two heads', sees: 'Two families disagreed about your face. This was the compromise.', fx: { awe: 0.25 } },
+  { id: 'prophet', name: '{name}', sees: 'Your robe, {name}’s nose.', fx: { awe: 0.5, invent: -0.5 } },
+];
+export const IDOL = Object.fromEntries(IDOLS.map((i) => [i.id, i]));
+Object.assign(FX_TOUCH, { birth: 'births+', invent: 'new ideas+', hunt: 'food from hunting+', awe: 'belief on your return+' });
+const flip = (tag) => (tag.endsWith('+') ? tag.slice(0, -1) + '-' : tag.slice(0, -1) + '+');
+for (const i of IDOLS) i.t = [...new Set(Object.entries(i.fx).map(([k, v]) => (v > 0 ? FX_TOUCH[k] : flip(FX_TOUCH[k]))))];
+
+// What they carve under the statue: the god's last visit, as they understood it.
+export const CARVED = {
+  'build-plot': ['HE POINTED AT THE GROUND. SO WE DUG.', 'HE LIKES IT WHEN WE DIG.'],
+  'repair-plot': ['HE CLEANS UP AFTER THE RIVER.'],
+  'build-store': ['HE HID SOMETHING ON THE HILL.', 'THERE IS A ROOM UP THERE. DO NOT ASK.'],
+  'carry-seed': ['HE CARRIED A BAG UPHILL. WE DO IT EVERY SPRING. THE BAG IS EMPTY.'],
+  seed: ['THE LAST ONE IS NOT FOR EATING.', 'HE COUNTS THEM.'],
+  dry: ['HANG IT UP.', 'SMOKE EVERYTHING.'],
+  terrace: ['HE WANTS THE HILL TO HAVE STAIRS.'],
+  marks: ['SCRATCH THE POST. NOBODY KNOWS WHY.'],
+  watch: ['DO NOT TURN YOUR BACK ON IT.'],
+  stone: ['ROCKS, BUT TIDY.'],
+  betroth: ['HE DECIDES WHO.'],
+  calling: ['HE CHOSE ONE OF US TO DO THE TALKING.'],
+  'move-house': ['HE SAID MOVE. WE MOVED.'],
+  fell: ['THE TREES HAD OFFENDED HIM.'],
+  'clear-forest': ['THERE WAS A WOOD HERE. HE HAD OTHER IDEAS.'],
+  'plan-bridge': ['HE WILL NOT GET HIS FEET WET.'],
+  'set-crop': ['HE HAS OPINIONS ABOUT ROOTS.'],
+  'set-custom': ['HE CHANGED A RULE. WE FORGET WHICH.'],
+  omen: ['HE SAID WAIT.', 'SOMETHING WILL HAPPEN. ACT SURPRISED.'],
+  bet: ['HE TALKS TO THE MOUNTAIN. IT ANSWERS.'],
+  ask: ['WE ASKED. HE SAID SOMETHING.'],
+  none: ['HE CAME. HE LOOKED. HE LEFT.', 'HE STOOD HERE FOR SOME TIME.'],
+};
+
+// Things people ask for. `who` speaks, the options are the god's answers. When each comes up and
+// what the answers do is in asks.js; everything here is words and what the answer touches.
+export const ASKS = [
+  { id: 'wander', title: '{name} wants to go', ask: 'There is a road past the hills. I want to know where it stops.',
+    options: [{ label: 'Go and see', t: ['people-', 'somebody may come back+'] }, { label: 'You are needed here', t: ['ideas kept+'] }] },
+  { id: 'last', title: '{name}, the last who knows {idea}', ask: 'I am the last who knows {idea}. The young ones nod, and then they go fishing.',
+    options: [{ label: 'Make them sit down', belief: 'teach', t: ['ideas kept+'] }, { label: 'Some things are finished', t: ['ideas kept-'] }] },
+  { id: 'jar', title: '{name} at the seed jar', ask: 'There is seed in the jar, and my children are thin.',
+    options: [{ label: 'Open it', t: ['food+', 'seed in store-'] }, { label: 'Never the seed', t: ['seed in store+', 'people leaving+'] }] },
+  { id: 'feast', title: '{name} and the full granary', ask: 'The store is full. Nobody here has ever been drunk, and we would like to look into it.',
+    options: [{ label: 'Look into it', t: ['belief+', 'births+', 'food-'] }, { label: 'Keep it for a bad year', t: ['food+'] }] },
+  { id: 'suitors', title: '{name} has two offers', ask: '{a} knows {idea}. {b} knows nothing and makes me laugh. Which?',
+    options: [{ label: 'Marry {a}', t: ['ideas kept+'] }, { label: 'Marry {b}', t: ['births+', 'belief+'] }] },
+  { id: 'prophet', title: '{name} speaks for you', ask: 'When you are away I tell them what you meant. Somebody has to.',
+    options: [{ label: 'Carry on', t: ['customs kept+', 'new ideas-'] }, { label: 'I speak for myself', t: ['belief+'] }] },
+  { id: 'kitchen', title: '{name}’s wet floor', ask: 'The river came into the kitchen and ate the dinner.',
+    options: [{ label: 'Move up the hill', t: ['flood losses-', 'storm losses+'] }, { label: 'That is good soil. Stay', t: ['fields+', 'flood losses+'] }] },
+  { id: 'strangers', title: 'Strangers, says {name}', ask: 'There are five people on the far bank with a cart and nothing in it.',
+    options: [{ label: 'Bring them over', t: ['people+', 'food-'] }, { label: 'The store will not stretch', t: ['food+'] }] },
+  { id: 'crowded', title: '{n} under {name}’s roof', ask: 'There are {n} of us in one room, and my uncle sings.',
+    options: [{ label: 'Build another house', t: ['people+', 'timber-'] }, { label: 'Let him sing', t: ['belief+'] }] },
+  { id: 'dreamer', title: '{name}’s daughter', ask: '{a} stacks stones all day and will not say why. She is {n}.',
+    options: [{ label: 'Leave her to it', t: ['new ideas+'] }, { label: 'Give her a hoe', t: ['food+'] }] },
+  { id: 'thief', title: '{name}, caught', ask: 'I took seed in the winter. The boy was ill. He is better now.',
+    options: [{ label: 'Let it go', t: ['people leaving-', 'seed in store-'] }, { label: 'Send them away', t: ['seed in store+', 'people-'] }] },
+  { id: 'grandmother', title: '{name}’s grandmother met you', ask: 'She said you showed her something, a long time ago. What was it?',
+    options: [{ label: '{a}', t: [] }, { label: '{b}', t: [] }, { label: '{c}', t: [] }] },
+  { id: 'deer', title: '{name}, back from the wood', ask: 'Two days out, and one thin deer. There used to be more.',
+    options: [{ label: 'Let them be a while', t: ['game+', 'food-'] }, { label: 'Bring me the thin one', t: ['food+', 'game-'] }] },
+  { id: 'bargain', mountain: true, title: 'A private offer', ask: 'I can lean on the river. Forty years, no floods. I would want one family for it. {name}’s would do. They would not come back.',
+    options: [{ label: 'Take them', t: ['flood losses-', 'people-'] }, { label: 'No', t: ['belief+'] }] },
+];
+export const ASK = Object.fromEntries(ASKS.map((a) => [a.id, a]));
+
+// Valleys. Each bends a few of the numbers; anything not named is as in the first valley.
+export const LANDS = [
+  { id: 'low', name: 'The Low Valley', line: 'Six families, one river, no excuses.', mods: {} },
+  { id: 'wide', name: 'Wide Water', line: 'The best soil there is. Some years you can see it.', mods: { flood: 1.5, low: 1.25 }, open: 'Keep a valley alive for 100 years' },
+  { id: 'dry', name: 'Thirst', line: 'It rains when it remembers.', mods: { drought: 2.6, flood: 0.35, regrow: 0.8 }, open: 'Keep a valley alive for 100 years' },
+  { id: 'cold', name: 'Short Summers', line: 'The wood runs out before the winter does.', mods: { fuel: 2.2, low: 0.92, ridge: 0.9, spoil: 0.7 }, open: 'Grow a village' },
+  { id: 'two', name: 'Two Houses', line: 'Two families. Each is sure the other started it.', mods: {}, start: { households: 2, food: 15, seed: 5, knowing: 1 }, open: 'Win a bet at 8 to 1 or longer' },
+  { id: 'crowd', name: 'The Crowd', line: 'Fourteen families, all talking, and nobody who can save seed.', mods: {}, start: { households: 14, food: 44, seed: 5, knowing: 0 }, open: 'Lose a valley of 40 people or more' },
+  { id: 'wind', name: 'The Long Wind', line: 'Nobody here owns a hat.', mods: { tornado: 9, low: 1.08, ridge: 1.08 }, open: 'Grow a town' },
+  { id: 'restless', name: 'Restless Ground', line: 'The mountain sleeps badly here.', mods: { erupt: 7, slide: 2, low: 1.12, ridge: 1.12 }, open: 'Outlive an eruption' },
+];
+export const LAND = Object.fromEntries(LANDS.map((l) => [l.id, l]));
+export const landMod = (st, key) => (st.land && LAND[st.land].mods[key]) || 1;

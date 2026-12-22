@@ -5,7 +5,8 @@ import { BALANCE as B } from '../sim/balance.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, groundHeight } from '../sim/world.js';
 import { hashSeed } from '../sim/rng.js';
 import * as Sim from '../sim/sim.js';
-import { summary, assessRisks, estimateSurvival } from '../sim/risks.js';
+import { summary, assessRisks } from '../sim/risks.js';
+import { future } from '../sim/bets.js';
 import { Playback } from '../sim/playback.js';
 import { IDEAS, IDEA, PRACTICES, CUSTOMS, CROPS, CROP, BRIDGES, BRIDGE, holds, holders, possibleIdeas } from '../sim/decisions.js';
 import { canBetroth } from '../sim/people.js';
@@ -749,7 +750,7 @@ export class Game {
     this.sound.click();
     const year = Sim.yearOf(this.sim);
     const trials = { 1: 200, 10: 200, 100: 120, 1000: 60 }[years];
-    this.odds = { gen: estimateSurvival(this.sim, years, trials), last: null, years };
+    this.odds = { gen: feel(this.sim, years, trials), last: null, years };
     this.modal(`
       <h2>Skip ${n0(years)} year${years > 1 ? 's' : ''}, to year ${n0(year + years)}?</h2>
       <p>The village will live through every season between now and then on its own. You will watch for thirty seconds. You cannot build, teach, switch villagers or turn back until it lands in year ${n0(year + years)}.</p>
@@ -817,8 +818,9 @@ export class Game {
     const minP = { 1: 1, 10: 1, 100: 2, 1000: 3 }[j.years];
     for (const e of ev) {
       const c = j.counts;
-      const k = (j.seen[e.type] = j.seen[e.type] || { n: 0, first: e.year, last: e.year });
+      const k = (j.seen[e.type] = j.seen[e.type] || { n: 0, sum: 0, first: e.year, last: e.year, ev: e });
       k.n++;
+      k.sum += e.n || 0;
       k.last = e.year;
       if (e.type === 'flood' && e.level >= 2) c.floods++;
       else if (e.type === 'leave') c.left += e.n;
@@ -1374,6 +1376,15 @@ export class Game {
     if (this.say) this.speechAt(this.say.actor, this.say.text);
     else if (!(s === S.ARRIVAL && this.verdict && this.verdict.said)) $('speech').hidden = true;
     view.update(dt, st, opts);
+  }
+}
+
+// The god's feeling for a jump: how many of a set of possible futures still have somebody in them.
+function* feel(st, years, trials) {
+  let survived = 0;
+  for (let i = 0; i < trials; i++) {
+    if (future(st, years, i, 'feel').alive) survived++;
+    yield { done: i + 1, trials, survived };
   }
 }
 

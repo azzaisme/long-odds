@@ -1,8 +1,9 @@
 // Plain-language condition report, plus optional numerical odds from cloned simulations.
 import { BALANCE } from './balance.js';
 import { hashSeed } from './rng.js';
-import { BRIDGE } from './decisions.js';
+import { BRIDGE, CROP } from './decisions.js';
 import { cloneSim, runYears, knowers, builtPlots, yearOf, isAlive, stageBlock, forestCover } from './sim.js';
+import { courage, threats, yearsOfFood as inStore } from './troubles.js';
 
 export function summary(st) {
   const built = builtPlots(st);
@@ -87,6 +88,24 @@ export function assessRisks(st, B = BALANCE) {
   else if (sky.fertile > 0 && sky.lastEruption) add('good', 'The old ash has made rich soil: harvests are up for some years.');
   if (sky.lastSlide && year - sky.lastSlide.year <= 10) add('warn', `A landslide came down the slope in year ${sky.lastSlide.year}. The nearest ridge fields and the ridge store are in its path.`);
   if (sky.lastTornado && year - sky.lastTornado.year <= 10) add('warn', `A tornado crossed ${sky.lastTornado.side === 'low' ? 'the floodplain' : 'the ridge'} in year ${sky.lastTornado.year}. Houses on both levels spread that risk.`);
+  // Troubles that come with size, and people's nerve.
+  const t = threats(st, B);
+  const crop = t.crops.crop && CROP[t.crops.crop].name.toLowerCase();
+  if (st.blight) add('danger', `Blight is in the ${CROP[st.blight.crop].name.toLowerCase()}. Those fields give next to nothing until year ${st.blight.until}.`);
+  else if (t.blight > 0) add('warn', `${t.crops.share > 0.95 ? 'Every field is' : 'Most fields are'} sown with ${crop}. Whatever eats ${crop} will eat all of it.`);
+  if (st.age) add('danger', st.age.kind === 'cold' ? `The summers have been short since year ${st.age.from}. Harvests are thin and the woodpile goes twice as fast.` : `It has hardly rained since year ${st.age.from}. Drought is an ordinary year now.`);
+  if (t.feud > 0) add('warn', `${plural(t.kin.others.length, 'house')} ${t.kin.others.length === 1 ? 'has' : 'have'} no blood in common with the ${st.lines[t.kin.line].name} families. They do not talk much.`);
+  if (t.raid > 0) add('warn', `There is food in store for ${fmtYears(inStore(st, B))}. People downriver have noticed.`);
+  if (t.fire > B.trouble.fire.chance * 0.6) add('warn', 'The houses are thatch, and they stand wall to wall.');
+  if (t.fever > 0) add('warn', `${s.people} people drink from one river${br.built ? ', and the bridge brings more every week' : ''}. Fever likes a crowd.`);
+  if (st.stats.peakStage >= 1) {
+    const nerve = st.dread / courage(st, B);
+    if (nerve >= 1) add('danger', 'People are packing. They have had enough of this valley.');
+    else if (nerve >= 0.65) add('warn', 'People are frightened. One more bad year and some of them will go.');
+    else if (nerve < 0.2 && st.belief >= s.people * 0.4) add('good', 'Their nerve is good. They think somebody is looking after them.');
+  }
+  if (st.calm !== null && year < st.calm) add('good', `The mountain is leaning on the river until year ${st.calm}.`);
+  if (st.prophet && year < st.prophet.until) add('note', `${st.prophet.name} speaks for you. Customs hold while that lasts, and nobody thinks of anything.`);
   if (st.river.wet > 1.25) add('warn', 'The river has been running high for years.');
   else if (st.river.wet < 0.75) add('warn', 'These have been dry years. Ridge fields suffer most in drought.');
   // The long goal: a settlement that grows until one great structure houses everyone.
@@ -106,16 +125,3 @@ export function assessRisks(st, B = BALANCE) {
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const fmtYears = (y) => (y < 0.75 ? 'half a year' : y < 1.5 ? 'one year' : `${Math.round(y)} years`);
-
-// Monte Carlo odds. Works only on clones with independent seeds: the live state and its
-// random sequence are never read after cloning and never written.
-export function* estimateSurvival(st, years, trials, B = BALANCE) {
-  let survived = 0;
-  for (let i = 0; i < trials; i++) {
-    const c = cloneSim(st);
-    c.rng.a = hashSeed('odds', st.seed, st.tick, years, i);
-    runYears(c, years, null, B);
-    if (isAlive(c)) survived++;
-    yield { done: i + 1, trials, survived, p: survived / (i + 1) };
-  }
-}

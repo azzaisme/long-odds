@@ -3,6 +3,7 @@
 // descent; a child belongs to every line either parent belongs to. Households keep a derived
 // summary (`ideas`, `adults`, `size`) that the farming code reads.
 import { IDEAS, IDEA, DERIVED, possibleIdeas } from './decisions.js';
+import { omen, omenText, idolFx } from './omens.js';
 
 // Every idea a person holds is recorded twice: `ideas[id]` says where it came from, and one bit
 // in `mask` makes the yearly checks cheap. Always add ideas through give().
@@ -116,6 +117,33 @@ export const canMarry = (a, b, year, B) =>
 export const canBetroth = (a, b) => a.id !== b.id && a.sex !== b.sex && a.spouse === null && b.spouse === null && a.hid !== b.hid && !related(a, b);
 const lineNames = (st, lines) => lines.map((l) => st.lines[l].name).join(' and ');
 
+// Takes the dead out of the valley, and with them any idea nobody else alive holds.
+export function bury(st, dead, year, say, B) {
+  if (!dead.size) return;
+  st.stats.deaths += dead.size;
+  if (st.stats.firstDeath === null) st.stats.firstDeath = year;
+  const lost = {};
+  let kept = 0;
+  for (const p of st.people) if (!dead.has(p.id)) kept |= p.mask;
+  for (const p of st.people) if (p.mask & ~kept && dead.has(p.id)) for (const id in p.ideas) if (!(kept & IDEA[id].bit)) lost[id] = p;
+  st.people = st.people.filter((p) => !dead.has(p.id));
+  for (const p of st.people) {
+    if (dead.has(p.spouse)) p.spouse = null;
+    if (dead.has(p.betrothed)) p.betrothed = null;
+  }
+  for (const id in lost) {
+    // An omen may bring one of them back: the youngest who can take it in dreams it.
+    const heir = st.people.findLast((p) => year - p.born >= B.people.learnFrom);
+    if (heir && omen(st, 'dream')) {
+      give(heir, id, { root: 'dream', year, by: heir.name });
+      say(3, 'omen', omenText('dream', { name: heir.name, n: year - heir.born, idea: IDEA[id].name.toLowerCase() }), { omen: 'dream' });
+      continue;
+    }
+    if (id === 'seed') st.knowersGone = year;
+    say(3, 'knowledge-lost', `${IDEA[id].name} died with ${lost[id].name}, the last who knew it.`);
+  }
+}
+
 // One year of births, deaths, learning, marriages and ideas. `found(couple)` is asked to start
 // a new household for a newly married pair and returns it, or null if there is no room.
 export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
@@ -131,24 +159,7 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     const base = age < 5 ? P.death.infant : age < P.death.oldFrom ? P.death.adult : P.death.old + P.death.oldRise * (age - P.death.oldFrom);
     if (rand() < base * (1 + P.death.hunger * shortage + cold)) dead.add(p.id);
   }
-  if (dead.size) {
-    st.stats.deaths += dead.size;
-    if (st.stats.firstDeath === null) st.stats.firstDeath = year;
-    // What dies with them: an idea nobody else alive holds.
-    const lost = {};
-    let kept = 0;
-    for (const p of st.people) if (!dead.has(p.id)) kept |= p.mask;
-    for (const p of st.people) if (p.mask & ~kept && dead.has(p.id)) for (const id in p.ideas) if (!(kept & IDEA[id].bit)) lost[id] = p;
-    st.people = st.people.filter((p) => !dead.has(p.id));
-    for (const p of st.people) {
-      if (dead.has(p.spouse)) p.spouse = null;
-      if (dead.has(p.betrothed)) p.betrothed = null;
-    }
-    for (const id in lost) {
-      if (id === 'seed') st.knowersGone = year;
-      say(3, 'knowledge-lost', `${IDEA[id].name} died with ${lost[id].name}, the last who knew it.`);
-    }
-  }
+  bury(st, dead, year, say, B);
 
   byId = new Map(st.people.map((p) => [p.id, p]));
   // Learning: children from the adults of their house (or the whole village, with a school);
@@ -164,6 +175,7 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     (adultsByHouse.get(p.hid) || adultsByHouse.set(p.hid, []).get(p.hid)).push(p);
     villageMask |= p.mask;
   }
+  const curious = 1 + idolFx(st, 'invent');
   const schooled = hold || (villageMask & IDEA.school.bit) !== 0;
   for (const p of st.people) {
     const age = year - p.born;
@@ -184,7 +196,7 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     // New ideas: someone who holds both parents of an idea may put them together.
     for (const idea of DERIVED) {
       if (p.mask & idea.bit || (p.mask & idea.need) !== idea.need) continue;
-      if (rand() >= P.invent) continue;
+      if (rand() >= P.invent * (p.calling === 'dreamer' ? B.asks.dreamer : 1) * curious) continue;
       give(p, idea.id, { root: 'invented', year, by: p.name, lines: [...p.lines] });
       if (firstKnown(idea.id)) {
         const d = { idea: idea.id, year, by: p.name, pid: p.id, lines: [...p.lines], from: idea.from, parents: [p.mother, p.father] };
@@ -237,7 +249,7 @@ export function peopleYear(st, B, year, say, rand, shortage, found, cold = 0) {
     for (const p of st.people) if (p.mother === id && year - p.born < P.adultAge) n++;
     return n;
   };
-  const fed = shortage > 0.001 ? 0.25 : 1;
+  const fed = (shortage > 0.001 ? 0.25 : 1) * (1 + idolFx(st, 'birth'));
   for (const m of [...st.people]) {
     if (m.sex !== 'f' || m.spouse === null) continue;
     const age = year - m.born;

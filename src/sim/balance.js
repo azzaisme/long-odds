@@ -140,6 +140,41 @@ export const BALANCE = {
     fertileYield: 1.15,
   },
 
+  // Troubles that come with size: a hamlet is spared them, a town is not. Each is answered by
+  // something the god can arrange beforehand.
+  trouble: {
+    // One crop in most of the fields invites a blight on it.
+    blight: { chance: 0.035, from: 0.6, fields: 6, years: 3, left: 0.1 },
+    // Fever finds crowds, sooner if there is a road in. `take` is the share it kills.
+    fever: { chance: 0.0025, each: 0.00006, from: 45, road: 1.5, take: [0.15, 0.5], weak: 1.5 },
+    // Thatched towns burn.
+    fire: { chance: 0.008, stages: [2, 3], stores: 0.5, houses: 0.2 },
+    // A granary holding more than `rich` years of food is talked about.
+    raid: { chance: 0.006, rich: 1.2, most: 3, road: 1.4, low: 0.75, ridge: 0.35, houses: 0.14, hold: 0.25 },
+    // Families that never married into each other fall out.
+    feud: { chance: 0.02, from: 11, mixed: 0.8, leave: 0.75 },
+    // Decades of short summers, or of no rain.
+    age: { chance: 0.004, from: 40, years: [25, 70], cold: { yield: 0.72, fuel: 1.7 }, dry: { yield: 0.9, drought: 3.5 } },
+  },
+
+  // Dread: what a run of disasters does to people. It fades with the years. Past their courage,
+  // houses empty. A hamlet is spared: it has no road out. A place that has been a village has one.
+  dread: {
+    fade: 0.86,
+    flood: [0, 0, 0.5, 1.2], eruption: { ash: 0.8, severe: 1.8, long: 0.75 }, tornado: 0.6, landslide: 0.2,
+    fever: 3.5, // times the share of people it took
+    fire: 0.9, raid: 1, feud: 0.6, blight: 0.4, hunger: 2, // hunger: times the shortage
+    age: { cold: 0.17, dry: 0.17 }, // each year of one
+    courage: 1.4, // what people have on their own
+    belief: 1.4, // and what believing in the god adds, if everyone does
+    known: 0.3, // and more if the statue looks like him
+    warned: 0.6, // an eruption frightens people this much less if they all know how to watch for one
+    flight: 0.4, // chance each household leaves, per unit of dread past their courage
+    most: 0.6,
+    few: 5, lonely: 0.12, // with this many houses or fewer, the last ones follow more readily
+    relief: 0.35, // those who leave take this much of the dread with them, times their share of the houses
+  },
+
   // Adaptation
   uphillMemory: 2.5, // flood memory at which households clear ridge fields
   storeMemory: 3, // flood memory at which trained households may build a ridge store
@@ -161,6 +196,35 @@ export const BALANCE = {
     setback: 5, // good years lost to one hungry winter
     shrink: 0.4, // falls back a stage below this share of the stage's households (never from the Hold)
   },
+
+  // Belief, and what it buys. One person can hold one belief, so the village is also the purse.
+  belief: {
+    start: 3,
+    perHouse: { 1: 0, 10: 0.35, 100: 0.8, 1000: 1 }, // belief from each household when the god returns, by years away
+    fade: 0.997, // what is left of it after each year without him
+    slots: 3, // omens that can wait at once
+    // Omens cost a share of the village's people: a town takes more to impress than a hamlet.
+    omens: { river: 0.25, winter: 0.22, seed: 0.16, road: 0.3, rain: 0.12, dream: 0.16, wind: 0.12, fever: 0.2, quiet: 0.35 },
+    dearer: 0.08, // each time an omen has fired it costs this much more: they have seen that one
+    face: 0.12, // to correct the idol
+    again: 0.04, // to ask the mountain for a different bet
+  },
+  bets: {
+    years: [10, 100, 1000], // jumps the mountain will bet on
+    trials: { 10: 120, 100: 60, 1000: 20 }, // futures it looks at for each
+    feel: { 10: 120, 100: 60, 1000: 20 }, // futures behind the god's own feeling
+    share: 0.9, // of the fair price that it pays
+    sour: 0.05, // less for each win running, up to five
+    ladder: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 33, 50, 100], // N to 1
+    likely: 0.55, // it will not bet on anything likelier than this
+    hopeless: { 10: 10, 100: 20, 1000: 33 }, // price when it saw no future with anyone in it
+    broke: 250, // won from it in one run, at which it offers the Long Bet
+  },
+  omen: { winterFrom: 0.12, seed: 5, roadAt: 3, roadFood: 9, roadSeed: 3 },
+  // The Long Bet: the mountain erupts at full strength partway through a thousand years.
+  long: { years: 1000, from: 300, to: 600, blasts: 4, loss: 0.3, lossHold: 0.12, stores: 0.25, ash: [0.1, 0.25, 0.4, 0.6, 0.8] },
+  idol: { chance: { 1: 0, 10: 0.3, 100: 1, 1000: 1 } }, // chance they have misremembered the god, by years away
+  asks: { most: 2, calm: 40, prophet: 80, away: [18, 45], back: 0.65, rare: 0.45, feastFood: 0.4, dreamer: 10, teach: 0.08, little: 0.08, much: 0.16 },
 
   // Buildings
   houseEmptyToRuin: 12,

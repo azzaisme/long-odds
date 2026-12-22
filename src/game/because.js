@@ -1,6 +1,7 @@
 // After a jump: what happened, tied back to what the god decided (or left alone).
 // Reads the simulation and the jump's record; never changes either. Returns [{ cls, html }].
-import { CUSTOM, BRIDGE } from '../sim/decisions.js';
+// `j.seen[type]` counts one kind of event: { n, sum, first, last, ev } (sum of e.n; ev = the first).
+import { CUSTOM, BRIDGE, CROP, OMEN } from '../sim/decisions.js';
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -17,6 +18,7 @@ export function because(st, j) {
     const kept = set && set.option === st.customs[id];
     return kept ? `the custom you set in year ${set.year} (“${esc(label)}”)` : set ? `a custom that has slipped since you set it (now “${esc(label)}”)` : `the village’s own habit (“${esc(label)}”), which you left alone`;
   };
+  const planned = last('plan-bridge');
   const out = [];
   const bad = (html) => out.push({ cls: 'danger', html });
   const good = (html) => out.push({ cls: 'good', html });
@@ -36,6 +38,21 @@ export function because(st, j) {
       ? `Seed saving died out in year ${st.knowersGone}. You showed it ${plural(shown.length, 'time')}, last in year ${shown[shown.length - 1].year}; it did not outlast the people who learned it.`
       : `Seed saving died out in year ${st.knowersGone}. Only one house ever knew it, and you never showed it to another.`);
   }
+  // Omens that found their moment.
+  for (const id of j.fired || []) {
+    const left = last('omen', (a) => a.omen === id);
+    good(`${esc(OMEN[id].name)}: the omen you left${left ? ` in year ${left.year}` : ''} was needed.`);
+  }
+  // Troubles of a bigger place.
+  if (seen.blight) bad(`Blight took the ${CROP[seen.blight.ev.crop].name.toLowerCase()} in year ${seen.blight.first}. There was little else in the fields: ${custom('sow')}.`);
+  if (seen.feud) {
+    const pairs = acts.filter((a) => a.type === 'betroth').length;
+    bad(`The families split in year ${seen.feud.first}. ${pairs ? `You promised ${plural(pairs, 'couple')} to each other; it was not enough to make them one family.` : 'You never married one of them into the other.'}`);
+  }
+  if (seen.raid) bad(`Raiders came for the granary in year ${seen.raid.first}. What was uphill was harder to reach: ${custom('uphillFood')}.`);
+  if (seen.fire) bad(`The thatch burned in year ${seen.fire.first}. ${last('demonstrate', (a) => a.practice === 'stone') ? 'You had shown some of them how to build in stone. Some.' : 'Nobody had been shown how to build in stone.'}`);
+  if (seen.fever) bad(`Fever in year ${seen.fever.first}${planned && BRIDGE[planned.bridge] && st.bridge.lost + (st.bridge.built ? 1 : 0) ? `, by way of the bridge you planned in year ${planned.year}` : ''}.${st.discovered.physic ? '' : ' Nobody had put drying and watching together and planted a physic garden.'}`);
+  if (seen.flight && seen.flight.sum) bad(`${plural(seen.flight.sum, 'household')} left because it was one thing after another. There was food.`);
   // Forest and game.
   if (seen['forest-gone']) {
     const fells = acts.filter((a) => a.type === 'fell' || a.type === 'clear-forest').length;
@@ -43,7 +60,6 @@ export function because(st, j) {
   } else if (seen.cold && CUSTOM.woodcut.options[st.customs.woodcut].v === 'none') bad(`${plural(seen.cold.n, 'cold winter')} without enough firewood: ${custom('woodcut')}.`);
   if (seen['game-gone']) bad(`The game was hunted out by year ${seen['game-gone'].first}, under ${custom('hunt')}.`);
   // Bridges.
-  const planned = last('plan-bridge');
   if (planned && BRIDGE[planned.bridge]) {
     const name = BRIDGE[planned.bridge].name.toLowerCase();
     if (seen['bridge-lost']) bad(`The ${esc(name)} you planned in year ${planned.year} was carried away in year ${seen['bridge-lost'].last}${seen.stranded ? ', and the far bank was cut off' : ''}.`);
@@ -63,5 +79,5 @@ export function because(st, j) {
   }
   // Customs slipping back.
   if (seen['custom-drift']) note(`${plural(seen['custom-drift'].n, 'custom')} slipped back toward old habits while you were away.`);
-  return out.slice(0, 7);
+  return out.slice(0, 8);
 }
