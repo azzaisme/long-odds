@@ -151,6 +151,7 @@ function tree(g, rnd, w, h, leaf, leafDark) {
   }
 }
 
+export const DEEP = 130; // how much further down than y = -100 the ground is painted
 function terrain(g, W, H, baseY) {
   // H rows; world y maps to row (H - 1) - (y - baseY).
   const rnd = makeRng(77);
@@ -884,7 +885,13 @@ export function buildSprites() {
       R(g, PAL.midDark, x + 1, y - 2, 1, 2);
     }
   });
-  make('terrain', WORLD.x1 - WORLD.x0, 320, (g, W, H) => terrain(g, W, H, -100));
+  // Below what is drawn in detail, plain dark earth: a screen held upright sees a good deal of it.
+  make('terrain', WORLD.x1 - WORLD.x0, 320 + DEEP, (g, W, H) => {
+    R(g, '#1a161b', 0, 320, W, H - 320);
+    const rnd = makeRng(78);
+    for (let i = 0; i < 150; i++) R(g, '#241f22', Math.floor(rnd() * W), 322 + Math.floor(rnd() * (DEEP - 8)), 2 + Math.floor(rnd() * 5), 1 + Math.floor(rnd() * 3));
+    terrain(g, W, 320, -100);
+  });
   softTextures();
   return canvases;
 }

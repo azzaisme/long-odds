@@ -1,6 +1,6 @@
 // PlayCanvas world view. Reads simulation state; never writes it.
 import * as pc from 'playcanvas';
-import { SHIRTS } from './sprites.js';
+import { DEEP, SHIRTS } from './sprites.js';
 import { Face } from './face.js';
 import { Scenes } from './scenes.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, groundHeight, waterEdge, waterLeft } from '../sim/world.js';
@@ -20,6 +20,7 @@ export class View {
     window.addEventListener('resize', () => app.resizeCanvas());
     app.scene.ambientLight = new pc.Color(1, 1, 1);
 
+    this.pictures = canvases; // the drawings themselves, for the Book
     this.mats = {};
     this.sizes = {};
     for (const [name, c] of Object.entries(canvases)) {
@@ -168,7 +169,7 @@ export class View {
       c._y = 150 + (i % 3) * 38;
       return c;
     });
-    this.terrain = this.sprite('terrain', (WORLD.x0 + WORLD.x1) / 2, -100, Z.terrain);
+    this.terrain = this.sprite('terrain', (WORLD.x0 + WORLD.x1) / 2, -100 - DEEP, Z.terrain);
     this.snowEnt = this.sprite('snow_ground', (WORLD.x0 + WORLD.x1) / 2, -100, Z.terrain + 0.4);
     this.snowEnt.enabled = false;
 
@@ -769,7 +770,7 @@ export class View {
     const cw = canvas.clientWidth || canvas.width;
     const ch = canvas.clientHeight || canvas.height;
     const c = this.cam;
-    const k = 1 - Math.exp(-dt * (opts.camSnap ? 30 : 3.2));
+    const k = 1 - Math.exp(-dt * (opts.camSnap ? 30 : opts.camRate || 3.2));
     c.zoom += (c.tzoom - c.zoom) * k;
     c.x += (c.tx - c.x) * k;
     c.y += (c.ty - c.y) * k;
@@ -777,7 +778,9 @@ export class View {
     const vh = ch / c.zoom;
     let cx = Math.max(WORLD.x0 + vw / 2, Math.min(WORLD.x1 - vw / 2, c.x));
     if (vw >= WORLD.x1 - WORLD.x0) cx = (WORLD.x0 + WORLD.x1) / 2;
-    const cy = Math.max((opts.deep ? -100 : -64) + vh / 2, c.y);
+    // Held upright, the horizon goes up: the valley across the middle, the buttons in the earth under it.
+    const floor = opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP, vh * 0.375) : 76;
+    const cy = Math.max(vh / 2 - floor, c.y);
     const snap = (v) => Math.round(v * c.zoom) / c.zoom;
     this.camera.camera.orthoHeight = vh / 2;
     if (this.shake > 0) this.shake -= dt;
@@ -1100,7 +1103,7 @@ export class View {
   // rises on the left at dawn, arcs over through the day and sets on the right.
   sunPos(opts, cx, cy, vw, vh) {
     const low = Math.min(152, cy + vh * 0.34);
-    if (opts.dusk !== undefined || !opts.ambient) return [Math.round(cx + vw * 0.22), Math.round(low)];
+    if (opts.dusk !== undefined || !opts.ambient) return [Math.round(cx + vw * (opts.sunAt === undefined ? 0.22 : opts.sunAt)), Math.round(low)];
     const t = this.dayT;
     const s = t > 0.85 ? (t - 1) / 0.47 : Math.min(1, t / 0.47); // 0 at sunrise, 1 at sunset; below 0 before dawn
     const high = cy + vh * 0.3;

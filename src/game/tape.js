@@ -39,8 +39,15 @@ export class Tape {
     this.marks = [];
     this.top = 1;
   }
+  // Drawn on another canvas from now on: the one in the report, or the one over the valley.
+  on(canvas) {
+    this.c = canvas;
+    this.g = canvas.getContext('2d');
+  }
   begin(st, bet, ticks, watch) {
     this.bet = bet;
+    this.hold = false; // the last of the line kept back, for the count
+    this.cut = null;
     this.m = measure(bet);
     this.from = st.tick;
     this.ticks = ticks;
@@ -52,7 +59,7 @@ export class Tape {
     this.sample(st, watch);
     this.top = this.want();
   }
-  want() { return Math.max(4, (this.m.need || 0) * 1.35, this.points.reduce((a, p) => Math.max(a, p[1]), 0) * 1.12); }
+  want(pts = this.points) { return Math.max(4, (this.m.need || 0) * 1.35, pts.reduce((a, p) => Math.max(a, p[1]), 0) * 1.12); }
   sample(st, watch) {
     const t = st.tick - this.from;
     if (t % this.every && t !== this.ticks) return;
@@ -78,14 +85,17 @@ export class Tape {
     const [w, h] = this.size();
     g.clearRect(0, 0, w, h);
     if (!this.points.length) return;
-    this.top += (this.want() - this.top) * (1 - Math.exp(-dt * 4));
+    if (!this.hold) this.cut = null;
+    else if (this.cut === null) this.cut = this.points.length;
+    const pts = this.cut === null ? this.points : this.points.slice(0, this.cut);
+    this.top += (this.want(pts) - this.top) * (1 - Math.exp(-dt * 4));
     const L = 10, R = w - 10, T = 20, D = h - 13;
     const x = (t) => L + (t / this.ticks) * (R - L);
     const y = (v) => D - (Math.min(v, this.top) / this.top) * (D - T);
     g.lineWidth = 1;
     g.strokeStyle = HAIR;
     line(g, L, D + 0.5, R, D + 0.5);
-    const last = this.points[this.points.length - 1];
+    const last = pts[pts.length - 1];
     const { need, unit } = this.m;
     if (need !== null) {
       g.save();
@@ -96,14 +106,14 @@ export class Tape {
       g.restore();
     }
     g.beginPath();
-    this.points.forEach(([t, v], i) => (i ? g.lineTo(x(t), y(v)) : g.moveTo(x(t), y(v))));
+    pts.forEach(([t, v], i) => (i ? g.lineTo(x(t), y(v)) : g.moveTo(x(t), y(v))));
     g.lineTo(x(last[0]), D);
     g.lineTo(x(0), D);
     g.closePath();
     g.fillStyle = LINE + '26';
     g.fill();
     g.beginPath();
-    this.points.forEach(([t, v], i) => (i ? g.lineTo(x(t), y(v)) : g.moveTo(x(t), y(v))));
+    pts.forEach(([t, v], i) => (i ? g.lineTo(x(t), y(v)) : g.moveTo(x(t), y(v))));
     g.lineWidth = 2;
     g.lineJoin = g.lineCap = 'round';
     g.strokeStyle = LINE;
@@ -118,7 +128,7 @@ export class Tape {
     }
     let read = last;
     if (at !== null) {
-      read = this.points.reduce((a, p) => (Math.abs(p[0] - at) < Math.abs(a[0] - at) ? p : a));
+      read = pts.reduce((a, p) => (Math.abs(p[0] - at) < Math.abs(a[0] - at) ? p : a));
       g.lineWidth = 1;
       g.strokeStyle = '#ffffff66';
       line(g, x(read[0]), T - 4, x(read[0]), D);
@@ -132,7 +142,7 @@ export class Tape {
     g.font = `600 14px ${FONT}`;
     g.fillStyle = TEXT;
     g.textAlign = 'left';
-    const n = String(Math.floor(read[1]));
+    const n = this.hold ? '…' : String(Math.floor(read[1]));
     g.fillText(n, L, 13);
     const nw = g.measureText(n).width;
     g.font = `11px ${FONT}`;

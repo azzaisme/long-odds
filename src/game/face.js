@@ -28,6 +28,8 @@ export class Face {
     this.gaze = 0;
     this.lean = 0; // 1 when it has come to stand in the middle of the frame
     this.wantLean = 0;
+    this.aside = 0; // how far to the side of the middle it stands while it leans
+    this.front = false; // its eyes show through the dark
   }
   set(mood) {
     if (this.mood === mood) return;
@@ -38,12 +40,11 @@ export class Face {
   stand(dt, home, cx) {
     this.lean += (this.wantLean - this.lean) * (1 - Math.exp(-dt * 4));
     if (Math.abs(this.wantLean - this.lean) < 0.004) this.lean = this.wantLean;
-    return home + (cx - home) * this.lean;
+    return home + (cx + this.aside - home) * this.lean;
   }
   update(dt, x, look, night) {
     this.x = x;
-    // Leaning in, it comes in front of the dark as well.
-    const z = this.lean > 0.02 ? 3.5 : this.z;
+    const z = this.front ? 3.5 : this.z;
     if ((this.blink -= dt) <= 0) (this.shutT = 0.13), (this.blink = 2.5 + Math.random() * 5);
     this.shutT -= dt;
     const want = this.shutT > 0 && LIDS[this.mood] > 1 ? 0.7 : LIDS[this.mood];

@@ -136,6 +136,10 @@ export class Sound {
   flood(level) { this.noise(1.2 + level * 0.6, 240 + level * 60, 0.12 + level * 0.07); }
   vanish() { this.tone(330, 0.7, 'sine', 0.16, 0, 1400); this.tone(660, 0.6, 'triangle', 0.08, 0.05, 1800); this.noise(0.5, 3000, 0.08, 'highpass', 0.1); }
   appear() { this.tone(1800, 0.6, 'sine', 0.14, 0, -1400); this.tone(990, 0.5, 'triangle', 0.08, 0.05, -500); this.noise(0.3, 2500, 0.07, 'highpass'); }
+  // Somewhere else, all at once.
+  blink() { this.tone(520, 0.16, 'sine', 0.1, 0, 900); this.tone(1400, 0.2, 'sine', 0.07, 0.07, -500); this.noise(0.12, 3500, 0.05, 'highpass'); }
+  // Two eyes shutting, a long way up.
+  sleep() { this.tone(110, 3.2, 'sine', 0.12, 0, -40); this.tone(165, 2.8, 'triangle', 0.05, 0.3, -50); this.noise(2.6, 90, 0.18, 'lowpass', 0.2); }
   wipe() { this.noise(1.0, 400, 0.14); this.tone(220, 0.9, 'sine', 0.08, 0, -120); }
   erupt() { this.noise(3.5, 120, 0.45); this.tone(55, 2.5, 'sawtooth', 0.14, 0, -20); this.noise(1.5, 900, 0.12, 'bandpass', 0.3); }
   tornado() { this.noise(2.4, 500, 0.22, 'bandpass'); this.tone(90, 2.2, 'sawtooth', 0.05, 0, 60); }

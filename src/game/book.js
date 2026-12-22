@@ -11,7 +11,7 @@ const remove = (k) => { try { localStorage.removeItem(k); } catch { /* private w
 // Things that have happened. `is` reads the valley as he comes back to it; `open` names the valleys
 // it opens. `c` holds { st, alive, year, jump, settled }.
 export const DEEDS = [
-  { id: 'century', name: 'A hundred years', line: 'They got to a hundred. Nobody down there noticed.', is: (c) => c.years >= 100, open: ['wide', 'dry'] },
+  { id: 'century', name: 'A hundred years', line: 'They got to a hundred. Nobody down there noticed.', is: (c) => c.years >= 100, open: ['wide'] },
   { id: 'village', name: 'A village', line: 'Enough houses for gossip.', is: (c) => c.st.stats.peakStage >= 1, open: ['cold'] },
   { id: 'eight', name: '8 to 1', line: 'You won a bet you should not have made.', is: (c) => won(c) && c.settled.bet.pays >= 8, open: ['two'] },
   { id: 'crowd', name: 'Forty at once', line: 'It takes some doing to lose that many people.', is: (c) => !c.alive && c.jump && c.jump.before.people >= 40, open: ['crowd'] },
@@ -20,7 +20,7 @@ export const DEEDS = [
   { id: 'stone', name: 'A bridge that stayed', line: 'Twenty-five years of carrying rocks into a river, on purpose.', is: (c) => c.st.bridge.built === 'stone' },
   { id: 'half', name: 'Half of everything', line: 'Ten ideas alive in one valley.', is: (c) => c.alive && known(c.st) >= 10 },
   { id: 'all-in', name: 'Everything, and won', line: 'All they had, on one stone.', is: (c) => won(c) && c.settled.bet.all },
-  { id: 'streak', name: 'Four running', line: 'It has started looking at your hands.', is: (c) => c.st.bets.streak >= 4 },
+  { id: 'streak', name: 'Four running', line: 'It has started looking at your hands.', is: (c) => c.st.bets.streak >= 4, open: ['dry'] },
   { id: 'long-shot', name: '25 to 1', line: 'It paid. It is still talking about it.', is: (c) => won(c) && c.settled.bet.pays >= 25 },
   { id: 'back', name: 'Somebody came back', line: 'They had been past the hills. They would not say.', is: (c) => c.jump && c.jump.seen.thread && c.jump.seen.thread.ev.good },
   { id: 'bargain', name: 'A private arrangement', line: 'One family, forty dry years.', is: (c) => c.st.actions.some((a) => a.ask === 'bargain' && a.option === 0) },

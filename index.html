@@ -11,6 +11,8 @@
     <div id="ui">
       <div id="vignette"></div>
       <section id="menu" hidden></section>
+      <div id="card" hidden></div>
+
       <header id="top" hidden>
         <div class="box" id="clock"><b id="year">Year 0</b><span id="visit"></span></div>
         <div class="box" id="stats"></div>
@@ -19,37 +21,49 @@
           <button id="btn-sound" title="Sound on/off">♪</button>
         </div>
       </header>
-      <div id="guide" class="box" hidden></div>
-      <div id="toast" hidden></div>
       <div id="arrow" hidden>▼</div>
       <div id="prompt" hidden></div>
       <div id="context" class="box" hidden></div>
+      <canvas id="strip" title="The valley. Click to be somewhere else (N: the next thing waiting)" hidden></canvas>
       <nav id="bar" hidden>
         <span class="move"><kbd>A</kbd><kbd>D</kbd> walk</span>
         <button data-act="teach"><kbd>T</kbd> Teach</button>
         <button data-act="people"><kbd>P</kbd> People</button>
         <button data-act="customs"><kbd>C</kbd> Customs</button>
+        <button data-act="village"><kbd>V</kbd> Village</button>
+        <button data-act="omens"><kbd>O</kbd> Omens</button>
         <button data-act="bridge"><kbd>B</kbd> Bridge</button>
-        <button data-act="plan" class="primary"><kbd>J</kbd> Step out<span class="long"> of the world</span></button>
+        <button data-act="plan" class="primary"><kbd>J</kbd> Step out</button>
       </nav>
       <div id="pad" hidden><button data-walk="-1" aria-label="Walk left">◀</button><button data-walk="1" aria-label="Walk right">▶</button></div>
       <div id="hint" hidden><span class="keysonly"><kbd>A</kbd><kbd>D</kbd> walk · </span>stand at something to read it</div>
 
+      <section id="stakes" hidden></section>
+
       <section id="playback" hidden>
         <div class="box" id="pb-head">
           <div id="pb-years"><b id="pb-year">Year 0</b><span id="pb-dest"></span></div>
-          <div id="pb-bar"><i id="pb-fill"></i></div>
+          <div id="pb-claim"></div>
+          <canvas id="tape"></canvas>
           <div id="pb-phase"></div>
         </div>
-        <div id="pb-era"></div>
         <ul id="captions"></ul>
-        <div id="pb-lock">Interventions locked until arrival</div>
+        <div id="pb-big" hidden></div>
+        <button id="pb-hurry" data-act="hurry" hidden>Go and look <kbd>Enter</kbd></button>
       </section>
+      <section id="count" hidden></section>
+      <section id="ending" hidden></section>
 
-      <div id="modal" hidden><div id="panel" class="box"></div></div>
       <div id="ruinbar" class="box" hidden></div>
       <div id="murmur" hidden></div>
       <div id="speech" hidden></div>
+      <div id="mountain" hidden></div>
+      <div id="modal" hidden><div id="panel" class="box"></div></div>
+      <div id="notes">
+        <div id="guide" class="box" hidden></div>
+        <div id="tip" class="box" hidden></div>
+        <div id="toast" hidden></div>
+      </div>
       <canvas id="wipe"></canvas>
     </div>
     <script type="module" src="/src/game/main.js"></script>

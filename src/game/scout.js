@@ -27,7 +27,7 @@ export function scout(st, years) {
     if (isAlive(c)) last = c.people.filter((p) => yearOf(c) - p.born >= 6).sort((a, b) => a.born - b.born).map((p) => ({ name: p.name, sex: p.sex, born: p.born, ideas: Object.keys(p.ideas) }));
     for (const e of step(c)) {
       const w = weigh(e);
-      if (w > 0) all.push({ tick: t, type: e.type, year: e.year, w, omen: e.omen, side: e.side, level: e.level, n: e.n });
+      if (w > 0) all.push({ tick: t, type: e.type, year: e.year, w, omen: e.omen, side: e.side, level: e.level, stage: e.stage, n: e.n });
     }
     if (!isAlive(c)) {
       died = t;

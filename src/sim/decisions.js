@@ -269,7 +269,7 @@ export const ASK = Object.fromEntries(ASKS.map((a) => [a.id, a]));
 export const LANDS = [
   { id: 'low', name: 'The Low Valley', line: 'Six families, one river, no excuses.', mods: {} },
   { id: 'wide', name: 'Wide Water', line: 'The best soil there is. Some years you can see it.', mods: { flood: 1.5, low: 1.25 }, open: 'Keep a valley alive for 100 years' },
-  { id: 'dry', name: 'Thirst', line: 'It rains when it remembers.', mods: { drought: 2.6, flood: 0.35, regrow: 0.8 }, open: 'Keep a valley alive for 100 years' },
+  { id: 'dry', name: 'Thirst', line: 'It rains when it remembers.', mods: { drought: 2.6, flood: 0.35, regrow: 0.8 }, open: 'Win 4 bets running' },
   { id: 'cold', name: 'Short Summers', line: 'The wood runs out before the winter does.', mods: { fuel: 2.2, low: 0.92, ridge: 0.9, spoil: 0.7 }, open: 'Grow a village' },
   { id: 'two', name: 'Two Houses', line: 'Two families. Each is sure the other started it.', mods: {}, start: { households: 2, food: 15, seed: 5, knowing: 1 }, open: 'Win a bet at 8 to 1 or longer' },
   { id: 'crowd', name: 'The Crowd', line: 'Fourteen families, all talking, and nobody who can save seed.', mods: {}, start: { households: 14, food: 44, seed: 5, knowing: 0 }, open: 'Lose a valley of 40 people or more' },
