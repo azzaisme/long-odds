@@ -41,6 +41,7 @@ export class Race {
     this.pb = null;
     this.watch = startWatch();
     this.queue = [];
+    this.told = new Set();
     this.capT = 0;
     this.bigT = 0;
     this.tuneT = 0.3;
@@ -103,7 +104,8 @@ export class Race {
       if (e.p >= 3) j.turning.push(e);
       const m = this.moments.get(`${tick}|${e.type}`);
       const title = (m || e.type === 'collapse') && this.headline(e);
-      if (!title && (m || e.p >= { 1: 1, 10: 1, 100: 2, 1000: 3 }[j.years])) (e.shown = g.view.time), this.queue.push(e);
+      // The same words are worth hearing once in a jump, unless it is something large.
+      if (!title && (m || e.p >= { 1: 1, 10: 1, 100: 2, 1000: 3 }[j.years]) && (e.p >= 3 || !this.told.has(e.text))) this.told.add(e.text), (e.shown = g.view.time), this.queue.push(e);
       if (m) this.tape.mark(st.tick, e.year, e.text, isGood(e));
       this.show(e, st, !!m);
       if (m) this.react(e, m);
@@ -338,8 +340,9 @@ export class Race {
 }
 
 export function decay(st) {
+  const empty = st.houses.filter((h) => h.state === 'empty').length;
   const ruins = st.houses.filter((h) => h.state === 'ruin').length;
   const rubble = st.houses.filter((h) => h.state === 'rubble').length;
   const wood = st.plots.filter((p) => p.state === 'overgrown').length;
-  return ruins ? `${plural(ruins, 'roof')} fallen in, ${plural(wood, 'field')} gone to scrub.` : rubble ? `Rubble where ${plural(rubble, 'house')} stood; trees in the old fields.` : 'The valley keeps no sign of them.';
+  return empty ? `${plural(empty, 'house')} with the door open.` : ruins ? `${plural(ruins, 'roof')} fallen in, ${plural(wood, 'field')} gone to scrub.` : rubble ? `Rubble where ${plural(rubble, 'house')} stood; trees in the old fields.` : 'The valley keeps no sign of them.';
 }

@@ -63,8 +63,8 @@ test('a bet is paid at its price, a lost one costs the stake, and people can onl
   const r = settle(st, startWatch());
   assert.equal(r.won, true);
   assert.equal(r.prize, 24);
-  assert.equal(st.won, 24);
   assert.equal(st.belief, Math.min(st.people.length, 4 + 6 + 24));
+  assert.deepEqual([r.paid, st.won], [st.belief - 4 - 6, st.belief - 4 - 6], 'the mountain is out by what they could hold');
   placeBet(st, { ...bet, n: 99 }, 5, 'you');
   const had = st.belief;
   const lost = settle(st, startWatch());

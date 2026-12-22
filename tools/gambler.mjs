@@ -1,15 +1,16 @@
 // A scripted god who bets. Two uses:
 //   node tools/gambler.mjs story 3          one valley told visit by visit
 //   node tools/gambler.mjs sweep 24         many valleys at once: how the bets, belief and omens balance
-// Options after that: land=wide  omens=0  bets=0  asks=0  visits=12  quick=1 (fewer futures per price)
+// Options after that: land=wide  omens=0  bets=0  asks=0  visits=12  quick=1 (fewer futures per price)  purse=80
 //   god=novice    somebody who has not read anything: fields by the river, one lesson, half of it on a hunch
+//   god=keen      knows the valley well and has something on every jump, a century at a time at most
 //   god=newcomer  somebody on their first evening: a bit of everything until the food runs low, bets on what feels likely
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { BALANCE as B } from '../src/sim/balance.js';
 import { cloneSim, createSim, runYears, isAlive, yearOf, buildPlot, repairPlot, buildRidgeStore, demonstrate, setCustom, canBuildPlot } from '../src/sim/sim.js';
 import { playVisit } from '../src/sim/strategies.js';
-import { future, offer, placeBet, longReady, longOffer, startWatch, note, wins } from '../src/sim/bets.js';
+import { future, offer, placeBet, longReady, longOffer, startWatch, note, wins, purse } from '../src/sim/bets.js';
 import { arrive, idolName } from '../src/sim/visit.js';
 import { answer } from '../src/sim/asks.js';
 import { leaveOmen, omenCost } from '../src/sim/omens.js';
@@ -18,11 +19,13 @@ import { OMENS, PRACTICES, CUSTOMS } from '../src/sim/decisions.js';
 
 const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const opt = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split('=')));
+if (opt.purse) B.bets.purse = Number(opt.purse);
 const mode = args[0] || 'story';
 const n = Number(args[1] || (mode === 'story' ? 3 : 24));
 const quick = opt.quick !== '0' && (mode === 'sweep' || opt.quick === '1');
 const novice = opt.god === 'novice';
 const newcomer = opt.god === 'newcomer';
+const keen = opt.god === 'keen';
 const green = novice || newcomer;
 // A first evening: whatever is at hand, in no particular order, until the store looks low.
 function potter(st, rand, v) {
@@ -44,7 +47,7 @@ function potter(st, rand, v) {
   if (rand() < 0.5) (() => { const c = any(CUSTOMS); setCustom(st, c.id, Math.floor(rand() * c.options.length), 'you'); })();
   for (const w of wants) if (food() > keep) w();
 }
-const TRIALS = quick ? { 10: 50, 100: 24, 1000: 8 } : B.bets.trials;
+const TRIALS = quick ? { 10: 50, 100: 24, 1000: keen ? 1 : 8 } : B.bets.trials;
 
 export function run(seed, log = () => {}) {
   const st = createSim(seed, B, opt.land || 'low');
@@ -88,11 +91,12 @@ export function run(seed, log = () => {}) {
     const long = green ? longReady(st) && rand() < 0.5 : hope >= 0.42;
     let years = feel[1000].live >= 0.7 ? 1000 : feel[100].live >= 0.6 ? 100 : 10;
     if (green) years = rand() < (v ? 0.45 : 0.65) ? 10 : rand() < 0.8 ? 100 : 1000;
+    if (keen) years = feel[100].live >= 0.6 && feel[100].bet * (offers[1].pays || 0) >= feel[10].bet * (offers[0].pays || 0) * 0.7 ? 100 : 10;
     if (long) years = B.long.years;
     const bet = long ? longOffer(st) : offers[B.bets.years.indexOf(years)];
     const p = long ? null : feel[years].bet;
     const edge = long ? 2 : bet.none ? 0 : p * (bet.pays + 1);
-    if (green && !long ? p > 0.25 && st.belief > 0 : opt.bets !== '0' && edge > 1.1 && (st.belief > 0 || long)) placeBet(st, bet, edge > 2 && !green && !hope ? st.belief : Math.ceil(st.belief / (hope ? 4 : 2)), 'you');
+    if ((green || keen) && !long ? p > 0.2 && st.belief > 0 : opt.bets !== '0' && edge > 1.1 && (st.belief > 0 || long)) placeBet(st, bet, edge > 2 && !green && !keen && !hope ? st.belief : Math.ceil(st.belief / (hope ? 4 : 2)), 'you');
     log(`   steps out for ${years}. ${st.bet ? `BET ${st.bet.stake} at ${st.bet.pays} to 1 on "${st.bet.claim}" (he gives it ${p === null ? '?' : p.toFixed(2)}, price said ${bet.k === null ? '?' : (bet.k / bet.of).toFixed(2)})` : 'No bet.'} living: ${feel[years].live.toFixed(2)}`);
     const watch = startWatch();
     const from = yearOf(st);
@@ -108,6 +112,7 @@ export function run(seed, log = () => {}) {
     if (r.settled) {
       out.bets.push({ id: had.id, pays: had.pays, p, price: had.k === null ? null : had.k / had.of, won: r.settled.won, stake: had.stake, years });
       if (had.id === 'long') out.long = r.settled.won;
+      if (!out.broke && purse(st) === 0) out.broke = { visit: v + 1, year: yearOf(st), wins: st.bets.won, people: st.people.length };
       log(`   ${r.settled.won ? `WON ${r.settled.prize}` : 'LOST'} on "${had.claim}"${r.settled.now === null ? '' : ` (${r.settled.now} of ${r.settled.need})`}. Belief ${st.belief}, awe ${r.awe}, won so far ${st.won}`);
     }
     out.idle += st.omens.length;
@@ -152,6 +157,8 @@ else {
   const jumps = all.flatMap((r) => r.jumps);
   console.log(`came back to somebody: ${B.bets.years.map((y) => { const l = jumps.filter((j) => j[0] === y); return `${y} years ${l.filter((j) => j[1]).length}/${l.length}`; }).join(', ')}; first visit ${B.bets.years.map((y) => { const l = jumps.filter((j) => j[0] === y && !j[2]); return `${l.filter((j) => j[1]).length}/${l.length}`; }).join(', ')}`);
   console.log(`ended by: ${count(all.map((r) => (r.cause ? r.cause.replace(/ (of|since) year \d+/, '').slice(0, 44) : 'still there')))}`);
+  const broke = all.filter((r) => r.broke);
+  console.log(`purse emptied in ${broke.length}: ${broke.map(({ broke: b }) => `visit ${b.visit}, year ${b.year}, ${b.wins} wins, ${b.people} people`).join('; ')}`);
   const longs = all.filter((r) => r.long !== null);
   console.log(`Long Bets taken ${longs.length}, won ${longs.filter((r) => r.long).length}   (${((performance.now() - t0) / 1000).toFixed(0)}s)`);
 }

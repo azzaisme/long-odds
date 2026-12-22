@@ -217,7 +217,7 @@ export const BALANCE = {
     sour: 0.05, // less for each win running, up to five
     ladder: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 33, 50, 100], // N to 1
     likely: 0.55, // it will not bet on anything likelier than this
-    hopeless: { 10: 10, 100: 20, 1000: 33 }, // price when it saw no future with anyone in it
+    hopeless: { 10: 10, 100: 15, 1000: 33 }, // price when it saw no future with anyone in it
     purse: 50, // belief the mountain has to lose in one valley; when that is gone it offers the Long Bet
   },
   omen: { winterFrom: 0.12, seed: 5, roadAt: 3, roadFood: 9, roadSeed: 3 },

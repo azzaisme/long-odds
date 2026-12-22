@@ -152,7 +152,8 @@ function tree(g, rnd, w, h, leaf, leafDark) {
 }
 
 export const BED = { x: 81, y: -154 }; // left and bottom of the river bed's picture
-export const DEEP = 130; // how much further down than y = -100 the ground is painted
+export const LIFT = 40; // how far the valley can move up out of the way of a tall card
+export const DEEP = 130 + LIFT; // how much further down than y = -100 the ground is painted
 function terrain(g, W, H, baseY) {
   // H rows; world y maps to row (H - 1) - (y - baseY).
   const rnd = makeRng(77);

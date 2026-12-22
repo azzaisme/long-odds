@@ -72,6 +72,8 @@ b.good { color: var(--good); } b.bad { color: var(--danger); }
 
 /* Notes under the top row: the first-visit guide, a hint, and what just happened. */
 #notes { position: absolute; left: 50%; top: 78px; transform: translateX(-50%); width: min(720px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 12; }
+/* While he walks about they stand on top of the card, out of the mountain's face. */
+body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: auto; bottom: var(--notes, 210px); flex-direction: column-reverse; }
 #guide, #tip { width: 100%; padding: 7px 12px; pointer-events: auto; }
 #tip { box-shadow: inset 0 0 0 1px #7cc4ff55, 0 6px 18px #0007; }
 #toast { max-width: 100%; text-align: center; background: #0d111ce0; border: 1px solid var(--gold); box-shadow: 0 6px 18px #0007; padding: 6px 14px; }
@@ -101,7 +103,7 @@ body[data-state='ruins'] #context { bottom: 150px; }
 #context .card .txt { flex: 1; min-width: 0; }
 #context .card p { margin: 0; font-size: 13px; color: var(--dim); }
 #context .card .touch { margin-top: 5px; }
-#context .acts { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; max-width: 46%; }
+#context .acts { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; max-width: 50%; }
 #context .acts > div { display: flex; flex-direction: column; gap: 3px; }
 #context .acts button { text-align: left; font: 13.5px var(--text); padding: 7px 10px; }
 #context .acts .touch { margin-top: 0; }
@@ -242,7 +244,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #stakes.wait { background: linear-gradient(180deg, transparent 50%, #07050b99); pointer-events: none; }
 #stakes.wait > * { transform: translateY(60px); opacity: 0; }
 #slabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(1040px, 100%); }
-.purse { grid-column: 1 / -1; text-align: center; font-size: 13.5px; color: var(--ink); text-shadow: 0 1px 0 #000c, 0 0 10px #000c; }
+.purse { grid-column: 1 / -1; justify-self: center; font-size: 13.5px; color: var(--ink); background: #0d111cb8; padding: 1px 12px; }
 #ui .slab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 142px; padding: 10px 12px 12px; font-family: var(--text); text-align: center; color: var(--ink); border: 1px solid #0a0709; border-radius: 2px;
   background: linear-gradient(180deg, #3b323bf5, #241d24f5 60%, #1b161bf5); box-shadow: inset 0 2px 0 #ffffff1f, inset 0 -5px 0 #0006, 0 7px 0 #0b080b, 0 14px 22px #0009; transition: transform 0.09s; }
 #ui .slab:hover { background: linear-gradient(180deg, #494049f5, #2d252df5 60%, #221b22f5); }
@@ -316,6 +318,8 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 
 /* ---- the count ---------------------------------------------------------------------------- */
 #count:not([hidden]) { position: absolute; left: 6vw; top: 7%; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 30px; align-items: start; max-width: 50vw; text-shadow: 0 2px 0 #000c, 0 0 18px #000c; }
+/* The sun comes up behind these figures, so they bring their own dark. */
+#count::before { content: ''; position: absolute; left: -6vw; right: -40px; top: -7vh; bottom: -34px; z-index: -1; background: linear-gradient(90deg, #0b1020d0, #0b1020a8 62%, #0b102000); -webkit-mask-image: linear-gradient(#000 66%, transparent); mask-image: linear-gradient(#000 66%, transparent); }
 #ct-year { grid-column: 1 / -1; font-size: 17px; color: var(--gold); font-weight: 600; }
 #ct-n { grid-area: 2 / 1 / 5 / 2; font: 700 124px/0.95 var(--head); min-height: 118px; color: var(--dim); }
 #ct-n.all, #ct-n:has(small) { color: #fff3c4; }
@@ -330,7 +334,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #ct-bet.lost strong { color: var(--danger); }
 @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(2.4); } }
 #ct-bel { grid-area: 3 / 2; margin-top: 12px; font-size: 30px; line-height: 1.15; font-weight: 600; }
-#ct-bel small { display: block; font-size: 14px; font-weight: 400; }
+#ct-bel small { display: block; max-width: 24ch; font-size: 14px; font-weight: 400; margin-top: 2px; }
 
 #ruinbar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: min(840px, 94vw); display: flex; gap: 16px; align-items: center; justify-content: space-between; pointer-events: auto; animation: rise 0.3s; }
 #ruinbar { translate: 0 0; }
@@ -346,6 +350,8 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 #ruinbar li.new::before { content: '◆'; color: var(--sky); }
 #ruinbar .btns { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; max-width: 46%; justify-content: flex-end; }
 #ruinbar button { font: 600 14px var(--text); padding: 7px 12px; }
+#ruinbar.end { flex-direction: column; align-items: stretch; gap: 10px; }
+#ruinbar.end .btns { max-width: none; justify-content: flex-start; }
 
 /* ---- the end ------------------------------------------------------------------------------ */
 #ending { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: linear-gradient(270deg, #07050bd9 0%, #07050b99 36%, transparent 62%); }
@@ -378,7 +384,7 @@ body.tutorial #bar [data-act='bridge'], body.tutorial #bar [data-act='omens'], b
 /* ---- fingers ------------------------------------------------------------------------------ */
 body.fingers .touchonly { display: block; }
 body.fingers .tap { display: inline; }
-body.fingers .keysonly, body.fingers kbd { display: none; }
+body.fingers .keysonly, body.fingers #panel .keysonly, body.fingers kbd { display: none; }
 body.fingers button { min-height: 36px; }
 body.fingers #tools button, body.fingers .tabs button, body.fingers #menu nav button { min-height: 0; }
 body.fingers #pad { display: flex; gap: 8px; position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -402,7 +408,7 @@ body.fingers #hint { bottom: 70px; }
   .ico { width: 11px; height: 11px; }
   #tools { padding: 3px 6px; }
   #tools button { width: 30px; height: 28px; }
-  #notes { top: 104px; }
+  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 104px; bottom: auto; flex-direction: column; }
   #card { top: 34%; }
   #context:has(.ask) ~ #notes #tip { display: none; }
   #notes:has(#toast:not([hidden])) #tip { display: none; }
@@ -443,13 +449,14 @@ body.fingers #hint { bottom: 70px; }
   #pb-big { bottom: 44px; }
   #pb-hurry { left: auto; right: 10px; bottom: 8px; transform: none; }
   #count:not([hidden]) { left: 4vw; top: 6%; column-gap: 20px; max-width: 52vw; }
-  #ct-year { font-size: 14px; }
+  #ct-year { font-size: 14px; grid-column: 1; }
   #ct-n { font-size: 64px; min-height: 60px; }
   #ct-n small { font-size: 13px; }
-  #ct-bet { font-size: 13.5px; margin-top: 6px; }
+  #ct-bet { font-size: 13.5px; margin-top: 0; grid-area: 1 / 2 / 3 / 3; }
   #ct-bet strong { font-size: 26px; border-width: 3px; margin-top: 4px; }
-  #ct-bel { font-size: 20px; margin-top: 8px; }
-  #ct-bel small { font-size: 12px; }
+  #ct-bel { font-size: 20px; margin-top: 6px; }
+  #ct-bel small { font-size: 12px; margin-top: 0; }
+  #ct-bel small:not(:last-child) { display: none; }
   /* Stones on the left, the wager on the right. */
   body[data-state='stakes'] #top { display: none; }
   body[data-state='stakes'] #notes { top: 6px; }
@@ -494,7 +501,7 @@ body.fingers #hint { bottom: 70px; }
   .chip b { font-size: 14px; }
   .chip small { display: block; font-size: 9px; letter-spacing: 0; }
   .ico { width: 11px; height: 11px; }
-  #notes { top: 132px; width: calc(100vw - 12px); }
+  #notes, body[data-state='visit'] #notes:not(.high), body[data-state='ruins'] #notes:not(.high) { top: 132px; bottom: auto; flex-direction: column; width: calc(100vw - 12px); }
   #notes:has(#toast:not([hidden])) #tip { display: none; }
   #toast { font-size: 13px; }
   #strip { height: 26px; width: calc(100vw - 16px); }
@@ -519,7 +526,8 @@ body.fingers #hint { bottom: 70px; }
   #panel { width: 97vw; max-height: 96vh; padding: 12px; }
   #panel .tabs { margin: -12px -12px 10px; top: -12px; overflow-x: auto; scrollbar-width: none; }
   #panel .tabs .x { position: sticky; right: 0; background: var(--solid); color: var(--ink); }
-  #panel .tabs button { padding: 6px 8px; font-size: 15px; white-space: nowrap; }
+  #panel .tabs { padding: 6px 4px 0; gap: 0; }
+  #panel .tabs button { padding: 6px 5px; font-size: 14px; white-space: nowrap; }
   #panel h2 { font-size: 20px; }
   #panel .omen { flex-wrap: wrap; }
   #panel .omen > div { flex: 1 1 100%; }

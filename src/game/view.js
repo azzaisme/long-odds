@@ -1,6 +1,6 @@
 // PlayCanvas world view. Reads simulation state; never writes it.
 import * as pc from 'playcanvas';
-import { BED, DEEP, SHIRTS } from './sprites.js';
+import { BED, DEEP, LIFT, SHIRTS } from './sprites.js';
 import { Face } from './face.js';
 import { Scenes } from './scenes.js';
 import { WORLD, PLOT_SITES, HOUSE_SLOTS, FOREST_STANDS, groundHeight, waterEdge, waterLeft } from '../sim/world.js';
@@ -780,8 +780,8 @@ export class View {
     let cx = Math.max(WORLD.x0 + vw / 2, Math.min(WORLD.x1 - vw / 2, c.x));
     if (vw >= WORLD.x1 - WORLD.x0) cx = (WORLD.x0 + WORLD.x1) / 2;
     // Held upright, the horizon goes up: the valley across the middle, the buttons in the earth under it.
-    const floor = opts.floor ? opts.floor : opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP, vh * 0.375) : 76;
-    const cy = Math.max(vh / 2 - floor, c.y);
+    const floor = opts.floor ? opts.floor : opts.deep ? 100 : ch > cw * 1.2 ? Math.min(100 + DEEP - LIFT, vh * 0.375) : 76;
+    const cy = Math.max(vh / 2 - floor, c.y) - (opts.lift || 0);
     const snap = (v) => Math.round(v * c.zoom) / c.zoom;
     this.camera.camera.orthoHeight = vh / 2;
     if (this.shake > 0) this.shake -= dt;

@@ -195,7 +195,7 @@ export function placeBet(st, bet, stake, by, B = BALANCE) {
   st.actions.push({ year: yearOf(st), type: 'bet', by, bet: bet.id, stake: put, pays: bet.pays, years: bet.years });
   return { ok: true, text: `${put} on it.` };
 }
-// One person can hold one belief: what they cannot hold is lost, though the mountain still owes it.
+// One person can hold one belief: what they cannot hold is not paid.
 export function gain(st, n) {
   st.belief = Math.round(st.belief);
   const room = Math.max(0, st.people.length - st.belief);
@@ -210,13 +210,15 @@ export function settle(st, watch, B = BALANCE) {
   const o = outcome(st, watch, B);
   const won = wins(bet, o);
   const prize = won && bet.pays ? bet.stake * bet.pays : 0;
+  let paid = 0;
   if (won) {
-    st.won += prize;
     st.bets.won++;
     st.bets.streak++;
     st.bets.best = Math.max(st.bets.best, bet.pays || 0);
-    gain(st, bet.stake + prize);
+    // It pays in believers, and is only out by as many as there turned out to be room for.
+    paid = Math.max(0, gain(st, bet.stake + prize) - bet.stake);
+    st.won += paid;
     if (bet.id === 'long') st.asleep = true;
   } else st.bets.streak = 0;
-  return { bet, won, prize, ...standing(bet, o) };
+  return { bet, won, prize, paid, ...standing(bet, o) };
 }

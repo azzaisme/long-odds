@@ -82,7 +82,7 @@ export class Stakes {
     this.set(Math.round(this.share * g.sim.belief));
     this.paint();
     this.greet();
-    g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there. The mountain pays out of its own purse, and the purse has a bottom.');
+    g.hint('stakes', 'Pick a stone, then decide how much belief to put on it. The orange mark is how likely the mountain thinks it is. The blue haze is your own feeling, now that you have been down there. It pays in believers, out of its own purse, and the purse has a bottom.');
   }
   close() {
     if (this.wait) this.telling(false);
@@ -226,7 +226,7 @@ export class Stakes {
       };
       const l = this.long ? `<button class="slab gold ${this.pick === 'long' ? 'on' : ''}" data-act="slab" data-arg="long"><span class="sp">The Long Bet · 1,000 years</span><b>everything</b><span class="cl">Anyone at all, after it has done everything it can do. If you win, it sleeps.</span></button>` : '';
       const left = purse(st);
-      const has = st.asleep ? '' : `<div class="purse">${!left ? 'The mountain has nothing left. This is borrowed.' : `The mountain has ${belief(left)} ${st.won ? 'left to lose' : 'to lose'}`}</div>`;
+      const has = st.asleep ? '' : `<div class="purse">${!left ? 'The purse is empty. This is borrowed.' : `The mountain has ${belief(left)} ${st.won ? 'left to lose' : 'to lose'}`}</div>`;
       $('slabs').innerHTML = has + l + SPANS.map(slab).join('');
     }
     const o = this.bet;
@@ -243,7 +243,7 @@ export class Stakes {
     this.range.style.setProperty('--at', `${st.belief ? (100 * this.stake) / st.belief : 0}%`);
     const left = st.belief - this.stake;
     const none = !o ? '' : o.id === 'long' ? `<span>On it <b>${belief(st.belief)}</b> all of it</span><span>If it comes off <b>quiet, for good</b></span><span>${st.belief >= st.people.length * 0.6 ? 'Most of them believe in you, and it will keep them brave' : `<b>${n0(st.belief)}</b> of ${n0(st.people.length)} believe in you. The more who do, the braver they will be`}</span>` : st.belief > 0
-      ? `<span>On it <b>${belief(this.stake)}</b></span><span>If it comes off <b>${this.stake ? belief(this.stake * o.pays) : 'nothing'}</b></span><span>Stays with them <b>${belief(left)}</b> <small>what keeps them brave</small></span>`
+      ? `<span>On it <b>${belief(this.stake)}</b></span><span>If it comes off <b>${this.stake ? belief(this.stake * o.pays) : 'nothing'}</b>${this.stake * o.pays + st.belief > st.people.length ? ' <small>or everybody</small>' : ''}</span><span>Stays with them <b>${belief(left)}</b> <small>what keeps them brave</small></span>`
       : '<span>Nobody down there believes in you, so there is nothing to put on it.</span>';
     $('wg-sums').innerHTML = none;
     $('wg-go').innerHTML = `${this.pick === 'long' ? 'Take the Long Bet' : this.stake ? `Bet ${n0(this.stake)} and step out` : this.pick === 1 ? 'Step out for a year' : st.asleep ? 'Step out' : 'Step out, no bet'} <kbd>Enter</kbd>`;

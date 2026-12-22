@@ -153,13 +153,15 @@ export class Arrival {
       sound.won();
       const to = st.belief - this.report.awe;
       const left = purse(st);
-      if (s.bet.id !== 'long') this.motes(s.bet.stake + s.prize, () => view.face.mouthAt(), me, this.shown, to, `${n0(s.bet.stake + s.prize)} from the mountain${to >= st.people.length ? '. That is everybody' : ''}`, left ? `It has ${n0(left)} left` : 'It has nothing left');
+      const owed = s.bet.stake + s.prize;
+      const why = s.paid < s.prize ? 'That is everybody. It pays no further' : `${n0(owed)} from the mountain`;
+      if (s.bet.id !== 'long') this.motes(owed, () => view.face.mouthAt(), me, this.shown, to, why, left ? `It has ${n0(left)} left` : 'It has nothing left');
       const words = { prize: n0(s.prize), k: s.bet.k, of: s.bet.of, streak: st.bets.streak, pays: s.bet.pays };
       const full = to >= st.people.length;
       const key = s.bet.id === 'long' ? null : this.first ? 'won-first' : s.bet.pays >= 8 ? 'won-big' : st.bets.streak >= 3 ? 'won-streak' : full ? 'won-full' : 'won';
       if (key) mountain.say(key, { words, mood: s.bet.pays >= 8 ? 'wide' : 'open', now: true });
       // How its own purse is doing, as it passes a half, the last of it, and nothing.
-      const had = Math.max(0, B.bets.purse - st.won + s.prize);
+      const had = Math.max(0, B.bets.purse - st.won + s.paid);
       const at = [[0, 'purse-none'], [B.bets.purse * 0.2, 'purse-low'], [B.bets.purse * 0.5, 'purse-half']].find(([x]) => left <= x);
       if (at && had > at[0] && s.bet.id !== 'long') mountain.say(at[1], { mood: at[0] ? 'bored' : 'wide' });
     } else {
@@ -173,7 +175,7 @@ export class Arrival {
     const { view, sound } = this.g;
     if (a !== null) {
       this.el.querySelector('#ct-bel')?.remove();
-      this.el.insertAdjacentHTML('beforeend', `<div id="ct-bel">${belief(a)}<small>${esc(why)}${more ? `<br>${esc(more)}` : ''}</small></div>`);
+      this.el.insertAdjacentHTML('beforeend', `<div id="ct-bel">${belief(a)}<small>${esc(why)}</small>${more ? `<small>${esc(more)}</small>` : ''}</div>`);
     }
     view.scenes.fly(n, typeof from === 'function' ? from : () => from, to, {
       gap: Math.min(0.06, 1.1 / Math.min(40, Math.max(1, n))), time: 0.85,
@@ -264,6 +266,7 @@ export class Arrival {
     const s = summary(st);
     const why = because(st, this.j).slice(0, small() ? 1 : 2);
     const el = $('ruinbar');
+    el.classList.remove('end');
     el.innerHTML = `<div class="txt"><b>Year ${n0(s.year)}: ${s.stage >= 4 ? 'the Hold' : `a ${esc(s.stageName.toLowerCase())}`} of ${plural(s.households, 'household')}.</b>${why.length ? `<ul>${why.map((l) => `<li class="${l.cls}">${l.html}</li>`).join('')}</ul>` : ' The seasons went round, and nothing much came of it.'}${this.newsHtml()}</div>
       <span class="btns"><button class="primary" data-act="next">Walk in <kbd>Enter</kbd></button><button data-act="details">What happened</button></span>`;
     el.hidden = false;
@@ -276,6 +279,7 @@ export class Arrival {
     const c = g.sim.collapse;
     if (!g.tutorial) g.finish(this.years, this.epitaphText());
     const land = this.news.lands[0];
+    $('ruinbar').classList.add('end');
     $('ruinbar').innerHTML = `<div class="txt"><b>${n0(c.year)} year${c.year === 1 ? '' : 's'}.</b> ${esc(c.cause)} ${esc(this.epitaphText())}${this.newsHtml()}</div>
       <span class="btns"><button class="primary" data-act="retry">${g.tutorial ? 'Begin for real' : 'Try again'} <kbd>Enter</kbd></button>${land ? `<button data-act="land" data-arg="${land.id}">${esc(land.name)}</button>` : ''}<button data-act="details">What happened</button><button data-act="look">Walk the ruins</button>${g.tutorial ? '' : '<button data-act="share">Copy the result</button><button data-act="title">Title</button>'}</span>`;
     $('ruinbar').hidden = false;
@@ -348,7 +352,7 @@ export function report(g) {
   return `
     <h2>Year ${n0(j.from)} to year ${n0(j.to)}</h2>
     ${alive ? '' : `<p><b>Nobody is here.</b> ${esc(st.collapse.cause)} ${esc(g.arrival.epitaphText())}</p>`}${bet}
-    <div class="chart"><canvas id="report-tape"></canvas><div id="report-read" class="note">Point at the line to read it.</div></div>
+    <div class="chart"><canvas id="report-tape"></canvas><div id="report-read" class="note"><span class="keysonly">Point at the line to read it.</span><span class="tap">Slide a finger along the line to read it.</span></div></div>
     ${alive ? `<div class="grid">${cell('Households', b.households, a.households)}${cell('People', b.people, a.people)}${cell('Know seed saving', b.knowers, a.knowers)}${cell('Fields', b.fieldsLow + b.fieldsRidge, a.fieldsLow + a.fieldsRidge)}${cell('Seed', n0(b.seedLow + b.seedRidge), n0(a.seedLow + a.seedRidge))}</div>` : ''}
     ${why.length ? `<h3>Why it went this way</h3><ul>${why.join('')}</ul>` : ''}
     <h3>What happened</h3>${events}

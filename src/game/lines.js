@@ -96,7 +96,7 @@ export const LINES = {
   'purse-half': ['That is half of what I have. I was saving it.', 'I had twice as much as this when you turned up.'],
   'purse-low': ['I can see the bottom of the purse from here. I have never seen the bottom of it before.', 'There is not much left in here. There is some gravel.'],
   'purse-none': ['That was the last of it. Come and see me before you go anywhere.', 'It is empty. I have looked twice. We should talk, before you step out again.'],
-  'won-full': ['They cannot believe any harder than that. I will owe you the rest.'],
+  'won-full': ['They cannot believe any harder than that. I do not pay for people who are not here.', 'That is everybody you have. Get some more people and I will pay you some more.'],
   lost: ['Alive, yes. That was not the bet.', 'I will take that.', 'They are here. The thing you said is not here.'],
   'lost-count': ['{now}. You said {need}.', '{need}, you said. I make it {now}.', '{now}. I counted twice, out of kindness.'],
   'lost-close': ['{now}, and you needed {need}. I do not pay for close.', '{now} of {need}. It hurts more like that. I have noticed that about people.'],

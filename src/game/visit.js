@@ -10,6 +10,7 @@ import { partOf } from '../sim/omens.js';
 import { showFace, idolName, idolSees } from '../sim/visit.js';
 import { murmur } from './murmurs.js';
 import { S } from './states.js';
+import { LIFT } from './sprites.js';
 import { $, esc, n0, plural, cap, touch, belief, store, small, low, key } from './dom.js';
 
 const TUTORIAL = B.tutorial;
@@ -66,7 +67,7 @@ export const Visit = {
           kind: 'fell', forest: true, title: `Stand of the ${side} forest`,
           text: `${how} ${Math.round(f.wood)} timber here; ${cover}% of the ${side} forest still stands. ${game < 1 ? 'There is no game left in it.' : game < 8 ? 'Game is scarce.' : 'There is game under the trees.'}`,
           action: cut && f.wood >= 0.5 ? `Fell for timber (${Math.round(f.wood)})` : null,
-          action2: cut ? 'Clear the stand for a field' : null,
+          action2: cut ? 'Clear it for a field' : null,
           note: cut ? '' : 'There is no way across the river.',
         };
       }
@@ -348,7 +349,7 @@ export const Visit = {
     const el = $('tip');
     const betting = this.state === S.STAKES;
     // On a small screen there is room for the mountain or for a hint.
-    const may = ((this.state === S.VISIT && !this.guide && !this.picking) || betting) && !(this.mountain.busy && small());
+    const may = ((this.state === S.VISIT && !this.guide && !this.picking && !(this.cardT > 0)) || betting) && !(this.mountain.busy && small());
     const mine = this.tip && (this.tip.id === 'stakes') === betting;
     if (this.tip && ((may && mine && (this.tip.t -= dt) <= 0) || (this.tip.id === 'stakes' && !betting))) (this.tip = null), (el.hidden = true);
     if (!this.tip && may && this.tips.length && !this.mountain.busy) {
@@ -507,7 +508,7 @@ export const Visit = {
     } else prompt.hidden = true;
     const step = !this.picking ? this.guideStep(t) : null;
     const arrow = $('arrow');
-    // The hint is a strip under the top row, clear of the valley; on a phone held sideways the card is already up there, so it leads the card.
+    // The hint stands on top of the card; on a phone held sideways the card is up under the top row, so it leads the card.
     const gHtml = step ? `<div class="guide"><span>${step.text}</span><button data-act="skip-guide" title="Stop the hints">✕</button></div>` : '';
     const joined = low();
     if (joined) html = gHtml + html;
@@ -529,5 +530,12 @@ export const Visit = {
       box.innerHTML = html;
     }
     box.hidden = !html;
+    // Hints and notices stand on top of the card, wherever its top is, unless that would hide him.
+    if (!a) return;
+    const top = (html ? box : $('strip').hidden ? $('bar') : $('strip')).getBoundingClientRect().top;
+    const [, feet] = this.view.toScreen(a.x, groundHeight(a.x));
+    if (top !== this.noteTop) (this.noteTop = top), document.body.style.setProperty('--notes', `${Math.round(window.innerHeight - top + 8)}px`);
+    $('notes').classList.toggle('high', top - $('notes').offsetHeight - 10 < feet);
+    if (html && !joined && !this.picking) this.lift = Math.min(LIFT, Math.max(this.lift, this.lifted + (feet + 10 - top) / this.view.viewRect.zoom));
   },
 };

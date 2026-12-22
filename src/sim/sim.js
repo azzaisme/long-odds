@@ -528,7 +528,7 @@ function summer(st, B, year, say, rand) {
     }
   } else if (drought) {
     st.stats.droughts++;
-    if (isAlive(st) && st.year0.planted > 0) say(2, 'drought', 'Drought. The ridge fields are parched.');
+    if (isAlive(st) && st.year0.planted > 0) say(2, 'drought', landMod(st, 'parch') > 1 ? 'Drought. The fields are parched, low and high.' : 'Drought. The ridge fields are parched.');
   }
   for (const p of st.plots) if (p.state === 'planted') p.stage = 'ripe';
   troubles(st, B, year, say, destroyHousehold, removeHousehold);
@@ -563,7 +563,7 @@ function autumn(st, B, year, say, rand) {
       continue;
     }
     const crop = CROP[p.crop];
-    const dry = drought ? 1 - (1 - B.drought[p.elev]) * crop.drought * (1 - droughtSave) : 1;
+    const dry = drought ? 1 - (1 - B.drought[p.elev]) * (p.elev === 'low' ? landMod(st, 'parch') : 1) * crop.drought * (1 - droughtSave) : 1;
     const mult = dry * skyMult * (sky.rain && p.elev === 'low' ? Hz.rainLowYield : 1);
     const f = B.yield[p.elev] * landMod(st, p.elev) * crop.yield * (p.far ? B.bridge.farYield : 1) * (p.elev === 'ridge' ? terrace : lowBonus) * allBonus * B.stages.yield[st.civ.stage] * mult * noise * harvestIn(st, p.crop, B);
     const s = (p.workerKnows ? B.seedSaved.trained : B.seedSaved.untrained) * Math.min(1, mult + 0.2);

@@ -5,6 +5,7 @@ import { CUSTOM, BRIDGE, CROP, OMEN } from '../sim/decisions.js';
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 export function because(st, j) {
   const seen = j.seen || {};
@@ -29,14 +30,24 @@ export function because(st, j) {
     const store = last('build-store');
     if (!st.stores.ridge.built) bad(`The flood of year ${st.seedLostYear} took the seed in the granary. Nothing was kept above the water: no ridge store was ever built.`);
     else if (CUSTOM.uphillSeed.options[st.customs.uphillSeed].v === 0) bad(`The flood of year ${st.seedLostYear} took the seed in the granary. There was a ridge store, but none was carried up to it: ${custom('uphillSeed')}.`);
-    else note(`The flood of year ${st.seedLostYear} took the seed in the granary. What was on the ridge${store ? `, in the store you built in year ${store.year},` : ''} was out of its reach: ${custom('uphillSeed')}.`);
+    else note(`The flood of year ${st.seedLostYear} took the seed in the granary. What was on the ridge${store ? `, in the store you built in year ${store.year},` : ''} was out of its reach, thanks to ${custom('uphillSeed')}.`);
   }
   // Knowledge.
   if (during(st.knowersGone)) {
     const shown = acts.filter((a) => a.type === 'demonstrate' && a.practice === 'seed');
     bad(shown.length
-      ? `Seed saving died out in year ${st.knowersGone}. You showed it ${plural(shown.length, 'time')}, last in year ${shown[shown.length - 1].year}; it did not outlast the people who learned it.`
+      ? `Seed saving died out in year ${st.knowersGone}. You showed it ${times(shown.length)}, ${shown.length > 1 ? 'last ' : ''}in year ${shown[shown.length - 1].year}; it did not outlast the people who learned it.`
       : `Seed saving died out in year ${st.knowersGone}. Only one house ever knew it, and you never showed it to another.`);
+  }
+  // Years without rain, and what was in the ground.
+  if (seen.drought && seen.drought.n >= Math.max(2, (j.to - j.from) * 0.12)) {
+    const sown = st.plots.filter((p) => ['planted', 'fallow', 'damaged', 'overgrown'].includes(p.state)).reduce((m, p) => ((m[p.crop] = (m[p.crop] || 0) + 1), m), {});
+    const [crop, k] = Object.entries(sown).sort((a, b) => b[1] - a[1])[0] || [];
+    const n = Object.values(sown).reduce((a, b) => a + b, 0);
+    const what = `${plural(seen.drought.n, 'dry year')}, the last of them year ${seen.drought.last}.`;
+    if (!crop) note(what);
+    else if (CROP[crop].drought >= 1) bad(`${what} ${k === n ? 'Every field was' : `${k} of ${n} fields were`} in ${CROP[crop].name.toLowerCase()}, which takes a drought badly.`);
+    else note(`${what} Most of what was sown was ${CROP[crop].name.toLowerCase()}, which ${CROP[crop].drought ? 'half minded' : 'did not mind'}.`);
   }
   // Omens that found their moment.
   for (const id of j.fired || []) {
@@ -68,8 +79,8 @@ export function because(st, j) {
   }
   // What the village did with the land on its own.
   const cleared = (seen.expand ? seen.expand.n : 0) + (seen.uphill ? seen.uphill.n : 0);
-  if (cleared && !st.fate) note(`The village cleared new ground ${plural(cleared, 'time')} on its own${seen.uphill ? `, ${seen.uphill.n} of them on the ridge` : ''}, following ${custom('fields')}.`);
-  if (seen['forest-cleared']) note(`Forest was turned into fields ${plural(seen['forest-cleared'].n, 'time')}: ${custom('clearing')}.`);
+  if (cleared && !st.fate) note(`The village cleared new ground ${times(cleared)} on its own${seen.uphill ? `, ${seen.uphill.n} of them on the ridge` : ''}, following ${custom('fields')}.`);
+  if (seen['forest-cleared']) note(`Forest was turned into fields ${times(seen['forest-cleared'].n)}: ${custom('clearing')}.`);
   // The fields the god built by hand.
   const mine = [...new Set(acts.filter((a) => a.type === 'build-plot').map((a) => a.plot))];
   if (mine.length) {

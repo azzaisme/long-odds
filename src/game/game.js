@@ -39,6 +39,7 @@ export class Game {
     this.toastT = 0;
     this.stepT = 0;
     this.stride = 0;
+    this.lift = this.lifted = 0;
     this.inspect = null;
     this.askers = [];
     this.tips = [];
@@ -72,6 +73,7 @@ export class Game {
     document.body.classList.toggle('tutorial', tutorial);
     this.jump = null;
     this.walled = false;
+    this.lift = this.lifted = 0;
     this.picking = false;
     this.inspect = null;
     this.carrying = null;
@@ -129,7 +131,7 @@ export class Game {
       : !last ? null : last.years < 2 ? 'again-none' : last.years < 80 ? 'again-short' : last.years < 500 ? 'again-middling' : 'again-long';
     if (!met) (this.book.d.met = true), this.book.save();
     // Once the name of the place has been read.
-    if (hello) this.after = { t: 3.3, fn: () => this.mountain.say(hello, { words, mood: met ? 'bored' : 'open' }) };
+    if (hello) this.after = { t: 4, fn: () => this.mountain.say(hello, { words, mood: met ? 'bored' : 'open' }) };
     this.hint('belief', 'The blue figure is how many of them believe in you. It is what you bet with. They start out wary, and warm to you when you come back.');
   }
   // From the title or from a ruin: the frame is wiped, and another valley is behind it.
@@ -730,6 +732,10 @@ export class Game {
     }
     if (this.say) this.speechAt(this.say.actor, this.say.text);
     else $('speech').hidden = true;
+    // The valley moves up out of the way of a card that would hide him (see updateContext).
+    if (s !== S.VISIT && s !== S.RUINS && s !== S.PLANNING) this.lift = 0;
+    this.lifted += (this.lift - this.lifted) * (1 - Math.exp(-dt * 6));
+    opts.lift = this.lifted;
     view.update(dt, st, opts);
     this.updateTips(dt);
     mountain.update(dt); // after the camera, so its words keep up with its mouth
